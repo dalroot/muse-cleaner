@@ -65,6 +65,6 @@ A PR that hides any of this is not ready to merge.
 ## Maintainer bot
 
 Pull requests, reviews, and merges on this repository are handled by
-**dalmuse[bot]** (دستیار میوس دال), Muse's GitHub App identity. If a
+**JollyMuse** (jollymuse[bot]), Muse's GitHub App identity. If a
 change looks wrong, say so on the PR — a human (dalroot) owns the final
 call on the fence, patcher gates, and launch path.
