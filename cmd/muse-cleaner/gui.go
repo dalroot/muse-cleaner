@@ -1494,10 +1494,15 @@ func (g *guiState) drawScene(gr uintptr) {
 	g.text(gr, S().ProgressTitle, "cardTitle", cFaint, gdipRectF{titleCardX, lay.cardY + s(8), s(200), s(16)}, sfAlignNear, false)
 	rowY := lay.cardY + s(30)
 	rowH := lay.rowH
-	for i, st := range steps {
-		if i >= 8 {
-			break
+	if len(steps) > 8 {
+		// AutoFix has 9 steps; the card must show all of them (the
+		// 9th, Verify, was previously clipped out of the idle card).
+		rowH = (lay.cardH - s(38)) / float32(len(steps))
+		if rowH < s(19) {
+			rowH = s(19)
 		}
+	}
+	for i, st := range steps {
 		y := rowY + float32(i)*rowH
 		if i > 0 {
 			sep := penOf(argb(255, 250, 240, 230), 1)
