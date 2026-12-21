@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Muse Cleaner â€” Ø§Ø¨Ø²Ø§Ø±ÛŒ Ø¨Ø±Ø§ÛŒ Ø¯ÙˆØ± Ø²Ø¯Ù† ØªØ­Ø±ÛŒÙ…â€ŒÙ‡Ø§ÛŒ Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ Muse</title>
+<meta name="description" content="Muse Cleaner Ø§Ø¨Ø²Ø§Ø± ÙˆØ±ÙˆØ¯ ÛŒÚ©â€ŒÚ©Ù„ÛŒÚ©ÛŒ Ùˆ Ø¨Ø¯ÙˆÙ† Ù†Ø´Øª Ø¨Ù‡ Muse Ø¯Ø± ÙˆÛŒÙ†Ø¯ÙˆØ² Ø§Ø³ØªØ› Ø¨Ø±Ø§ÛŒ Ø¯ÙˆØ± Ø²Ø¯Ù† ØªØ­Ø±ÛŒÙ…â€ŒÙ‡Ø§ÛŒ Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒØŒ Ø¨Ø§ Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ØŒ Ù¾Ú†â€ŒÙ‡Ø§ÛŒ Ù‡Ø¯ÙÙ…Ù†Ø¯ Ø±ÙˆÛŒ Ù†Ù‚Ø§Ø· Ø¯ÙˆØ± Ø²Ø¯Ù† Ú¯ÛŒØª Ùˆ Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡Ù” Ø§ØªØµØ§Ù„â€ŒÙ‡Ø§.">
+<meta property="og:title" content="Muse Cleaner â€” Ø¯ÙˆØ± Ø²Ø¯Ù† ØªØ­Ø±ÛŒÙ…â€ŒÙ‡Ø§ÛŒ Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ Muse">
+<meta property="og:description" content="ÙˆØ±ÙˆØ¯ Ø¨Ø¯ÙˆÙ† Ù†Ø´Øª Ø¨Ù‡ Muse Ø¯Ø± ÙˆÛŒÙ†Ø¯ÙˆØ²Ø› Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ØŒ Ù¾Ú†â€ŒÙ‡Ø§ÛŒ Ú¯ÛŒØª Ùˆ Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡. Ù‡Ù…Ù‡ Ø­Ù‚ Ø¯Ø§Ø±Ù† Ø§Ø² Ø§Ø¨Ø²Ø§Ø±Ù‡Ø§ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ú©Ù†Ù†.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dalroot.github.io/muse-cleaner/">
+<meta property="og:image" content="https://dalroot.github.io/muse-cleaner/assets/social-preview.png?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Muse Cleaner â€” Bypass regional gates. One-click, leak-free Muse entry on Windows.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@musepersian">
+<meta name="twitter:title" content="Muse Cleaner â€” Bypass regional gates">
+<meta name="twitter:description" content="One-click, leak-free Muse entry on Windows. Proxy fence, gate patches and a live connection audit. Open source.">
+<meta name="twitter:image" content="https://dalroot.github.io/muse-cleaner/assets/social-preview.png?v=1">
+<meta name="twitter:image:alt" content="Muse Cleaner â€” Bypass regional gates. One-click, leak-free Muse entry on Windows.">
+<link rel="icon" href="assets/doll-poster.webp?v=3">
+<link rel="preload" as="image" href="assets/doll-poster.webp?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FFF8F1; --bg2:#FFF1E4; --card:#FFFFFF; --ink:#1D1712; --muted:#8A7A6B; --faint:#B7A695;
+  --black:#161210; --black2:#211B17;
+  --coral:#FF6A5E; --coral2:#FF8A5C; --coral-ink:#D9483B; --peach:#FFE3D3; --line:#F3E4D5;
+  --green:#2FA84F; --radius:20px; --shadow:0 10px 34px rgba(217,120,60,.10),0 2px 8px rgba(217,120,60,.06);
+  --shadow-lg:0 24px 60px rgba(217,120,60,.16),0 4px 14px rgba(217,120,60,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Vazirmatn",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.9;overflow-x:hidden}
+::selection{background:var(--peach)}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+.en{direction:ltr;unicode-bidi:isolate}
+
+/* ---------- nav ---------- */
+nav{position:fixed;inset:0 0 auto 0;z-index:60;backdrop-filter:blur(14px);background:rgba(255,248,241,.78);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;gap:14px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px}
+.logo img{width:36px;height:36px;border-radius:50%;background:var(--peach);object-fit:cover}
+.nav-links{display:flex;gap:26px;margin-inline-start:auto;font-size:15px;font-weight:500;color:var(--muted)}
+.nav-links a{transition:color .2s}.nav-links a:hover{color:var(--coral-ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;font-weight:800;cursor:pointer;border:0;transition:transform .18s,box-shadow .18s;font-family:inherit}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:linear-gradient(135deg,var(--coral),var(--coral2));color:#fff;padding:12px 26px;font-size:16px;box-shadow:0 10px 24px rgba(255,106,94,.35)}
+.btn-ghost{background:var(--card);color:var(--coral-ink);padding:11px 24px;font-size:15px;border:1.5px solid #F6CDBB;box-shadow:var(--shadow)}
+.btn-sm{padding:8px 18px;font-size:14px}
+@media(max-width:760px){.nav-links{display:none}}
+
+/* ---------- hero ---------- */
+.hero{position:relative;padding:150px 0 70px;background:radial-gradient(900px 480px at 85% -10%,#FFE7D2 0%,transparent 60%),radial-gradient(700px 420px at 5% 0%,#FFEFE0 0%,transparent 55%),var(--bg)}
+.chip{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:13.5px;font-weight:700;color:var(--coral-ink);box-shadow:var(--shadow)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.hero h1{font-size:clamp(38px,6vw,64px);font-weight:900;line-height:1.25;margin:22px 0 14px;letter-spacing:-.5px}
+.hero h1 .grad{background:linear-gradient(120deg,var(--coral),var(--coral2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(17px,2.4vw,21px);color:#5C4C3D;max-width:720px;font-weight:500}
+.hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin-top:30px}
+.hero-note{margin-top:14px;font-size:14px;color:var(--muted)}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+@media(max-width:920px){.hero-grid{grid-template-columns:1fr}}
+/* live app replica */
+.appwin{background:#FFFDF9;border-radius:22px;box-shadow:var(--shadow-lg);border:1px solid var(--line);overflow:hidden;transform:rotate(-.6deg);transition:transform .4s;font-family:"Vazirmatn",system-ui,sans-serif}
+.appwin:hover{transform:rotate(0)}
+.appwin-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#FFF6EC;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.aw-dots{display:flex;gap:6px}.aw-dots i{width:10px;height:10px;border-radius:50%;background:#F0C4AC}.aw-dots i:first-child{background:var(--coral)}
+.aw-title{font-weight:700}
+.aw-live{margin-inline-start:auto;background:#EAF7EE;color:var(--green);font-size:10.5px;font-weight:900;border-radius:999px;padding:2px 9px;letter-spacing:1px}
+.appwin-body{padding:18px}
+.aw-head{display:flex;gap:14px;align-items:center}
+.aw-doll{width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#FFE9DC,#FFD9C4);display:grid;place-items:center;overflow:hidden;flex:0 0 auto}
+.aw-doll video{width:88%;height:88%;object-fit:contain}
+.aw-headtxt{display:grid;gap:1px}
+.aw-headtxt b{font-size:21px;font-weight:900}
+.aw-headtxt span{font-size:12.5px;color:var(--muted)}
+.aw-state{color:var(--coral-ink)!important;font-weight:800}
+.aw-ver{margin-inline-start:auto;background:#FFE7DE;color:var(--coral-ink);font-size:11px;font-weight:900;border-radius:999px;padding:3px 10px}
+.aw-chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.aw-chip{display:inline-flex;align-items:center;gap:7px;background:#FFF6EC;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}
+.aw-chip i{width:8px;height:8px;border-radius:50%;background:#D9C6B2}
+.aw-chip i.g{background:var(--green)}
+.aw-primary{position:relative;width:100%;border:0;cursor:pointer;background:linear-gradient(135deg,var(--coral),var(--coral2));color:#fff;font-family:inherit;font-weight:900;font-size:16.5px;border-radius:14px;padding:14px;box-shadow:0 10px 22px rgba(255,106,94,.32);overflow:hidden;transition:transform .15s}
+.aw-primary:hover{transform:translateY(-1px)}
+.aw-primary:disabled{opacity:.75;cursor:wait}
+.aw-bar{position:absolute;inset:auto 0 0 0;height:4px;background:rgba(255,255,255,.25)}
+.aw-bar i{display:block;height:100%;width:0;background:#fff;transition:width .5s}
+.aw-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.aw-grid button{font-family:inherit;font-weight:800;font-size:13.5px;color:var(--coral-ink);background:#fff;border:1.5px solid #F6CDBB;border-radius:11px;padding:9px 4px;cursor:pointer;transition:all .15s}
+.aw-grid button:hover{background:#FFF3E8;transform:translateY(-1px)}
+.aw-progress{margin-top:14px;background:#FFFBF5;border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.aw-progress-t{font-size:10.5px;font-weight:900;letter-spacing:2px;color:var(--faint)}
+#aw-steps{list-style:none;margin-top:6px;display:grid;gap:3px}
+#aw-steps li{font-size:13px;color:#9A8874;display:flex;gap:9px;align-items:center;transition:color .3s}
+#aw-steps li::before{content:"â—‹";font-size:11px;color:#D9C6B2}
+#aw-steps li.run{color:var(--ink);font-weight:800}
+#aw-steps li.run::before{content:"â—";color:var(--coral-2,#FF8A5C)}
+#aw-steps li.done{color:#5C4C3D}
+#aw-steps li.done::before{content:"âœ“";color:var(--green);font-weight:900}
+.aw-verdict{margin-top:12px;background:#FFF3E8;border:1px solid #F6D9C4;border-radius:12px;padding:11px 14px;font-size:13px;font-weight:700;color:#7A5B3F;transition:all .4s}
+.aw-verdict.good{background:#EAF7EE;border-color:#BFE6CC;color:#1E6B34}
+.aw-foot{margin-top:10px;font-size:11.5px;color:var(--faint);text-align:center}
+.aw-hint{display:block;margin-top:2px;color:var(--coral-ink);font-weight:700}
+.gate-points{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.gp{background:#fff;border:1.5px dashed #F0C4AC;border-radius:999px;padding:7px 16px;font-size:14px;font-weight:800;color:var(--coral-ink);box-shadow:var(--shadow);transition:transform .2s;display:inline-flex;align-items:center;gap:7px}
+.gp svg{width:16px;height:16px}
+.gp:hover{transform:translateY(-3px) rotate(-1deg)}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 18px;box-shadow:var(--shadow);font-size:14px;font-weight:700}
+.stat b{color:var(--coral-ink);font-size:17px}
+
+/* ---------- sections ---------- */
+section{padding:84px 0}
+.sec-tag{font-size:13px;font-weight:800;letter-spacing:2px;color:var(--coral-ink);text-transform:uppercase}
+.sec-title{font-size:clamp(28px,4vw,40px);font-weight:900;margin:8px 0 12px;line-height:1.35}
+.sec-sub{color:#5C4C3D;font-size:17px;max-width:760px;font-weight:500}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+
+.why{background:linear-gradient(180deg,var(--bg2),var(--bg))}
+.why-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:38px}
+@media(max-width:920px){.why-grid{grid-template-columns:1fr}}
+.card{position:relative;background:linear-gradient(160deg,#FFFDF9,#FFF7EE);border:1px solid #F3DCC8;border-radius:22px;padding:28px;box-shadow:0 10px 26px rgba(217,120,60,.08);transition:transform .25s,box-shadow .25s;overflow:hidden}
+.card::after{content:"";position:absolute;inset-inline-end:-34px;top:-34px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,#FFE3D2,transparent 70%);opacity:.32;pointer-events:none}
+.card:hover{transform:translateY(-5px);box-shadow:0 18px 38px rgba(217,120,60,.16)}
+.card h3,.card p,.card .tag,.card .ic{position:relative;z-index:1}
+.card .ic{width:52px;height:52px;border-radius:16px;background:linear-gradient(140deg,#FFE9DC,#FFD9C4);display:grid;place-items:center;margin-bottom:14px;color:var(--coral-ink);box-shadow:inset 0 0 0 1px #F6D9C4,0 6px 14px rgba(217,120,60,.12)}
+.card .ic svg{width:27px;height:27px}
+.card h3{font-size:19px;font-weight:800;margin-bottom:8px}
+.card p{color:#5C4C3D;font-size:15.5px}
+.quote{margin-top:34px;background:linear-gradient(135deg,#FFF3E8,#FFE9DC);border:1px solid #F6D9C4;border-radius:var(--radius);padding:28px 30px;font-size:clamp(18px,2.6vw,23px);font-weight:800;line-height:1.8;text-align:center}
+.quote span{color:var(--coral-ink)}
+.countries{margin-top:34px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px 30px;box-shadow:var(--shadow)}
+.countries h3{font-size:21px;font-weight:900;margin-bottom:8px}
+.countries p{color:#5C4C3D;font-size:15.5px}
+.cchips{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.cchips span{background:#FFF6EC;border:1px solid #F3DCC8;border-radius:999px;padding:6px 15px;font-size:14px;font-weight:800}
+
+/* gate visual */
+.gate{margin-top:38px;background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow-lg);padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:center;overflow:hidden}
+@media(max-width:820px){.gate{grid-template-columns:1fr}}
+.gate-stage{position:relative;height:252px;border-radius:18px;background:linear-gradient(180deg,#FFEFE0,#FFF8F1);overflow:hidden}
+.gate-door{position:absolute;top:0;bottom:0;width:50%;background:repeating-linear-gradient(90deg,var(--black2) 0 14px,var(--black) 14px 28px);transition:transform 1.6s cubic-bezier(.7,0,.2,1);z-index:2}
+.gate-door.r{inset-inline-start:0;border-inline-end:3px solid var(--coral)}
+.gate-door.l{inset-inline-end:0;border-inline-start:3px solid var(--coral)}
+.gate.open .gate-door.r{transform:translateX(102%)}
+.gate.open .gate-door.l{transform:translateX(-102%)}
+.gate-behind{position:absolute;inset:0;display:grid;place-items:center;text-align:center;z-index:1}
+.gate-behind img{width:110px;height:110px;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(180,110,60,.3))}
+.gate-behind b{display:block;font-size:20px;color:var(--coral-ink)}
+.gate-sign{position:absolute;top:16px;inset-inline:0;text-align:center;z-index:3;font-weight:900;font-size:14px;color:#FFE9DC;letter-spacing:1px;transition:opacity .6s;background:rgba(22,18,16,.35);width:max-content;margin:0 auto;padding:4px 14px;border-radius:999px}
+.gate.open .gate-sign{opacity:0}
+.gate h3{font-size:23px;font-weight:900;margin-bottom:10px}
+.gate p{color:#5C4C3D;font-size:16px}
+.gate .pts{display:grid;gap:10px;margin-top:16px}
+.gate .pts span{background:#FFF6EC;border:1px dashed #F0C4AC;border-radius:12px;padding:9px 14px;font-size:14.5px;font-weight:700;display:flex;gap:10px;align-items:center}
+.gate .pts svg{width:21px;height:21px;color:var(--coral-ink);flex:0 0 auto}
+
+/* live audit demo */
+.demo{margin-top:42px;background:#241A12;border-radius:26px;box-shadow:var(--shadow-lg);overflow:hidden;color:#F3E7D7}
+.demo-head{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,.08)}
+.demo-head .dots{display:flex;gap:7px}
+.demo-head .dots i{width:11px;height:11px;border-radius:50%;background:#4A3826}
+.demo-head .dots i:first-child{background:var(--coral)}
+.demo-head b{font-size:15px}
+.demo-body{padding:22px;font-family:"Vazirmatn",monospace;font-size:15px;min-height:300px}
+.demo-line{display:flex;gap:10px;padding:5px 0;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.demo-line.in{opacity:1;transform:none}
+.demo-line .st{flex:0 0 auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:rgba(255,255,255,.1)}
+.demo-line.done .st{background:var(--green);color:#fff}
+.demo-line.run .st{background:var(--coral2);color:#fff;animation:pulse 1s infinite}
+.demo-verdict{margin-top:16px;background:rgba(47,168,79,.14);border:1px solid rgba(47,168,79,.4);border-radius:14px;padding:14px 18px;font-weight:900;color:#9BE3AE;opacity:0;transition:opacity .5s}
+.demo-verdict.in{opacity:1}
+.demo-foot{padding:0 22px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.demo-foot .btn-ghost{background:transparent;color:#FFD9C9;border-color:rgba(255,255,255,.25)}
+.demo-count{font-size:14px;color:#CBB79E}
+.demo-count b{color:#fff}
+
+.steps{margin-top:42px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media(max-width:920px){.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.steps{grid-template-columns:1fr}}
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.step::before{content:attr(data-n);position:absolute;inset-inline-start:16px;top:10px;font-size:30px;font-weight:900;color:#F7E3CE;line-height:1}
+.step h4{padding-inline-start:34px}
+.step h4{font-size:16.5px;font-weight:800;margin-bottom:6px;position:relative}
+.step p{font-size:14.5px;color:#5C4C3D;position:relative}
+.step .ok{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:800;color:var(--green);background:#EAF7EE;border-radius:999px;padding:2px 12px}
+
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:38px}
+@media(max-width:920px){.feat-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){.feat-grid{grid-template-columns:1fr}}
+.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 12px;margin-bottom:12px}
+.tag-coral{background:#FFE7DE;color:var(--coral-ink)}
+.tag-green{background:#EAF7EE;color:var(--green)}
+.tag-amber{background:#FFF3D9;color:#9A6B12}
+
+.status-card{background:linear-gradient(150deg,var(--black2),var(--black) 65%);color:#FFF3E8;border:1px solid #33291F;border-radius:26px;padding:38px;box-shadow:0 24px 50px rgba(22,18,16,.28);margin-top:38px;display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:center}
+@media(max-width:820px){.status-card{grid-template-columns:1fr}}
+.status-card h3{font-size:26px;font-weight:900;margin-bottom:10px}
+.status-card p{color:#E8D9C8;font-size:16px}
+.progress{height:12px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:18px}
+.progress i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--coral),var(--coral2));transition:width 1.4s ease}
+.status-list{list-style:none;display:grid;gap:12px;font-size:15.5px}
+.status-list li{display:flex;gap:10px;align-items:flex-start}
+.status-list .b{flex:0 0 auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:rgba(255,255,255,.12)}
+.status-list .done .b{background:var(--green);color:#fff}
+
+.tut-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:38px}
+@media(max-width:900px){.tut-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.tut-grid{grid-template-columns:1fr}}
+.tut{position:relative;background:linear-gradient(160deg,#FFFDF9,#FFF7EE);border:1px solid #F3DCC8;border-radius:22px;padding:26px;box-shadow:0 10px 26px rgba(217,120,60,.08);transition:transform .25s,box-shadow .25s}
+.tut:hover{transform:translateY(-5px);box-shadow:0 18px 38px rgba(217,120,60,.16)}
+.tut-n{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--coral),var(--coral2));color:#fff;font-weight:900;font-size:19px;margin-bottom:14px;box-shadow:0 8px 18px rgba(255,106,94,.35)}
+.tut h3{font-size:18.5px;font-weight:900;margin-bottom:8px}
+.tut p{color:#5C4C3D;font-size:15px}
+.tut-tip{background:linear-gradient(160deg,var(--black2),var(--black));border-color:#33291F;color:#FFF3E8}
+.tut-tip p{color:#D8C6B2}
+.tut-tip .tut-n{background:#FFF3E8;color:var(--coral-ink)}
+.dl-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:38px}
+@media(max-width:820px){.dl-grid{grid-template-columns:1fr}}
+.dl-main{background:linear-gradient(150deg,#FFFDF9,#FFF1E4);border-color:#F0C4AC}
+.dl-grid .btn{margin-top:16px}
+.dl-meta{display:block;margin-top:10px;font-size:13px;color:var(--muted);font-weight:700}
+.links-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:28px}
+@media(max-width:760px){.links-grid{grid-template-columns:1fr}}
+.lnk{display:flex;align-items:center;gap:15px;background:linear-gradient(160deg,#FFFDF9,#FFF7EE);border:1px solid #F3DCC8;border-radius:18px;padding:16px 19px;box-shadow:0 10px 26px rgba(217,120,60,.08);transition:transform .2s,box-shadow .2s}
+.lnk:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(217,120,60,.16)}
+.lnk-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--black);color:#FFF3E8;flex:0 0 auto}
+.lnk-ic svg{width:24px;height:24px}
+.lnk-ic.tg{background:linear-gradient(140deg,#37AEE2,#1E96C8)}
+.lnk-ic.xx{background:var(--black)}
+.lnk-txt{display:grid;gap:1px}
+.lnk-txt b{font-size:16px;font-weight:900}
+.lnk-txt span{font-size:13px;color:var(--muted);font-weight:600}
+.lnk-arrow{margin-inline-start:auto;color:var(--coral-ink);font-weight:900;font-size:18px;transition:transform .2s}
+.lnk:hover .lnk-arrow{transform:translateX(-4px)}
+.lnk-star{grid-column:1/-1;background:linear-gradient(150deg,var(--black2),var(--black));border-color:#33291F;color:#FFF3E8}
+.lnk-star .lnk-txt span{color:#C9B49A}
+.lnk-star .lnk-ic{background:#FFF3E8;color:var(--black)}
+.lnk-count{margin-inline-start:auto;font-weight:900;color:#FFD166;font-size:17px;white-space:nowrap}
+.faq{margin-top:36px;display:grid;gap:12px}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 22px;box-shadow:var(--shadow)}
+.faq summary{font-weight:800;font-size:16.5px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-size:22px;color:var(--coral-ink);font-weight:900}
+.faq details[open] summary::after{content:"â€“"}
+.faq p{margin-top:10px;color:#5C4C3D;font-size:15.5px}
+
+footer{background:linear-gradient(180deg,var(--black2),var(--black));color:#D8C6B2;padding:56px 0 34px;margin-top:20px}
+.foot-grid{display:flex;flex-wrap:wrap;gap:26px;align-items:center;justify-content:space-between}
+.foot-links{display:flex;gap:22px;font-weight:700;font-size:15px}
+.foot-links a:hover{color:#fff}
+.foot-note{margin-top:26px;font-size:13.5px;color:#A08A73;border-top:1px solid rgba(255,255,255,.08);padding-top:18px}
+
+/* ---------- hanging doll ---------- */
+#doll-zone{position:fixed;top:0;inset-inline-end:clamp(14px,2.2vw,44px);z-index:70;width:118px;pointer-events:none}
+#doll-swing{transform-origin:50% 0;will-change:transform}
+#doll-string{width:2px;height:88px;margin:0 auto;background:linear-gradient(#D9BFA5,#EAD9C4)}
+#doll-knot{width:9px;height:9px;border-radius:50%;background:var(--coral);margin:-3px auto 0;box-shadow:0 2px 6px rgba(217,72,59,.4)}
+#doll{pointer-events:auto;cursor:pointer;width:118px;height:118px;margin-top:-4px;filter:drop-shadow(0 14px 16px rgba(180,110,60,.28));transition:transform .3s}
+#doll:hover{transform:scale(1.06)}
+#doll .doll-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .25s}
+#doll.video-ready .doll-poster{opacity:0;pointer-events:none}
+#doll video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .4s}
+#doll video.ready{opacity:1}
+#bubble{pointer-events:none;position:absolute;top:calc(var(--string-l,88px) + 40px);inset-inline-end:104px;width:210px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:16px;border-start-end-radius:4px;padding:12px 15px;font-size:14px;font-weight:600;line-height:1.75;box-shadow:var(--shadow-lg);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .3s,transform .3s}
+#bubble.show{opacity:1;transform:none}
+#doll{position:relative}
+#doll.bobbing{animation:bobPulse .5s ease-in-out infinite alternate}
+@keyframes bobPulse{from{scale:1}to{scale:1.035}}
+#bubble b{color:var(--coral-ink)}
+@media(max-width:680px){#doll-zone{width:84px;inset-inline-end:20px}#doll{width:84px;height:84px}#doll-string{height:70px}#bubble{width:168px;top:calc(var(--string-l,70px) + 30px);inset-inline-end:76px;font-size:12.5px}
+.nav-links{display:none}.brand{font-size:16px;white-space:nowrap;gap:7px}.brand img{width:30px;height:30px}.nav{padding:9px 12px;gap:8px}.nav .btn-sm{padding:8px 13px;font-size:13px;white-space:nowrap}.star-label{display:none}}
+@media(prefers-reduced-motion:reduce){#doll-swing{animation:none}.reveal{transition:none;opacity:1;transform:none}}
+
+/* ---------- community banner ---------- */
+.community{padding:6px 0 34px}
+.community-banner{display:flex;gap:26px;align-items:center;background:linear-gradient(135deg,var(--coral),var(--coral2));color:#fff;border-radius:26px;padding:30px 32px;box-shadow:0 22px 48px rgba(255,106,94,.32);position:relative;overflow:hidden}
+.community-banner::after{content:"";position:absolute;inset:auto -60px -90px auto;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.14)}
+.community-doll{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.55);flex:0 0 auto;box-shadow:0 10px 24px rgba(0,0,0,.18);position:relative;z-index:1}
+.community-txt{position:relative;z-index:1}
+.community-tag{display:inline-block;background:rgba(255,255,255,.2);border-radius:999px;padding:3px 14px;font-size:13px;font-weight:800}
+.community-txt h2{font-size:clamp(24px,3.4vw,34px);font-weight:900;line-height:1.4;margin:10px 0 6px}
+.community-txt p{font-size:16px;font-weight:500;color:#FFF3EC;max-width:640px}
+.community-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.btn-light{background:#fff;color:var(--coral-ink);padding:11px 22px;font-size:15px;box-shadow:0 8px 20px rgba(0,0,0,.16)}
+.btn-outline-light{background:rgba(255,255,255,.12);color:#fff;padding:10px 21px;font-size:15px;border:1.5px solid rgba(255,255,255,.65)}
+.donate-soon{display:inline-flex;margin-top:16px;background:rgba(255,255,255,.16);border:1px dashed rgba(255,255,255,.55);border-radius:999px;padding:6px 16px;font-size:14px;font-weight:700;color:#fff}
+@media(max-width:680px){.community-banner{flex-direction:column;text-align:center;padding:26px 20px}.community-actions{justify-content:center}.community-txt p{margin-inline:auto}}
+
+/* ---------- i18n ---------- */
+nav{direction:ltr}
+.lang-switch{display:flex;gap:4px;align-items:center;margin-inline-start:10px}
+.lang-switch button{font:inherit;font-size:12.5px;font-weight:700;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.lang-switch button.active{background:var(--coral-ink,#E85A4F);border-color:transparent;color:#fff}
+html[dir="ltr"] body{text-align:left}
+html[dir="ltr"] .sec-sub,html[dir="ltr"] .card p,html[dir="ltr"] details p{text-align:left}
+</style>
+</head>
+<body>
+
+<!-- hanging Muse doll -->
+<div id="doll-zone" aria-hidden="false">
+  <div id="doll-swing">
+    <div id="doll-string"></div><div id="doll-knot"></div>
+    <div id="doll" title="Ù…ÛŒÙˆØ²" role="button" aria-label="Ù…ÛŒÙˆØ²Ø› Ø¨Ø±Ø§ÛŒ Ø¨Ø§Ø²ÛŒ Ú©Ù„ÛŒÚ© Ú©Ù†">
+      <img class="doll-poster" src="assets/doll-poster.webp?v=3" alt="" aria-hidden="true">
+      <video id="doll-video" muted loop playsinline preload="none"></video>
+    </div>
+  </div>
+  <div id="bubble" role="status"></div>
+</div>
+
+<nav>
+  <div class="wrap nav-in">
+    <a class="logo" href="#"><img src="assets/doll-poster.webp?v=3" alt="Ù…ÛŒÙˆØ²"> Muse Cleaner</a>
+    <div class="nav-links">
+      <a href="#why">Ú†Ø±Ø§ØŸ</a><a href="#how">Ú†Ø·ÙˆØ± Ú©Ø§Ø± Ù…ÛŒâ€ŒÚ©Ù†Ø¯</a><a href="#features">Ù‚Ø§Ø¨Ù„ÛŒØªâ€ŒÙ‡Ø§</a><a href="#status">ÙˆØ¶Ø¹ÛŒØª</a><a href="#faq">Ù¾Ø±Ø³Ø´â€ŒÙ‡Ø§</a>
+    </div>
+    <span class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang-btn="en">EN</button><button type="button" data-lang-btn="fa" class="active">ÙØ§</button><button type="button" data-lang-btn="ar">Ø¹Ø±</button></span><a class="btn btn-ghost btn-sm" href="https://github.com/dalroot/muse-cleaner" target="_blank" rel="noopener" data-doll="milestone">â­<span class="star-label"> Ø³ØªØ§Ø±Ù‡</span> <b id="star-count-nav"></b></a>
+    <a class="btn btn-primary btn-sm" href="#download" data-doll="working">Ø¯Ø§Ù†Ù„ÙˆØ¯</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="chip"><span class="dot"></span> Ù†Ø³Ø®Ù‡Ù” Ù†Ù‡Ø§ÛŒÛŒ Ø¢Ù„ÙØ§ Ø¯Ø± Ù¾Ø±Ø¯Ø§Ø®Øª Ù†Ù‡Ø§ÛŒÛŒ</span>
+      <h1>Ø§Ø¨Ø²Ø§Ø±ÛŒ Ø¨Ø±Ø§ÛŒ <span class="grad">Ø¯ÙˆØ± Ø²Ø¯Ù† ØªØ­Ø±ÛŒÙ…â€ŒÙ‡Ø§ÛŒ Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ</span> Muse</h1>
+      <p class="lead">Muse Cleaner Ø¨Ø±Ø§ÛŒ Ø¯ÙˆØ± Ø²Ø¯Ù† ØªØ­Ø±ÛŒÙ…â€ŒÙ‡Ø§ÛŒ Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ Ø³Ø§Ø®ØªÙ‡ Ø´Ø¯Ù‡ Ø§Ø³Øª: ÙˆØ±ÙˆØ¯ ÛŒÚ©â€ŒÚ©Ù„ÛŒÚ©ÛŒ Ùˆ Ø¨Ø¯ÙˆÙ† Ù†Ø´Øª Ø¨Ù‡ Muse Ø¯Ø± ÙˆÛŒÙ†Ø¯ÙˆØ². Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ù„ÛŒâ€ŒØ§Øª Ø±Ø§ Ù¾ÛŒØ¯Ø§ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ØŒ ØªØ±Ø§ÙÛŒÚ© Muse Ø±Ø§ Ø­ØµØ§Ø± Ù…ÛŒâ€ŒÚ©Ø´Ø¯ ØªØ§ Ù‡ÛŒÚ† Ø§ØªØµØ§Ù„ Ù…Ø³ØªÙ‚ÛŒÙ…ÛŒ Ø¨ÛŒØ±ÙˆÙ† Ù†Ø±ÙˆØ¯ØŒ Ù…Ø­ÛŒØ· Ø±Ø§ Ø¨Ø§ Ø®Ø±ÙˆØ¬ÛŒ Ù‡Ù…Ø§Ù‡Ù†Ú¯ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ Ùˆ Ø¨Ø§ Ù…Ø¬Ù…ÙˆØ¹Ù‡â€ŒØ§ÛŒ Ø§Ø² <b>Ù¾Ú†â€ŒÙ‡Ø§ÛŒ Ù‡Ø¯ÙÙ…Ù†Ø¯ Ø±ÙˆÛŒ Ù†Ù‚Ø§Ø· Ø¯ÙˆØ± Ø²Ø¯Ù† Ú¯ÛŒØª</b>ØŒ Ø¯Ø± Ù¾Ø§ÛŒØ§Ù† Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡Ù” Ø§ØªØµØ§Ù„â€ŒÙ‡Ø§ Ø±Ø§ Ù†Ø´Ø§Ù†Øª Ù…ÛŒâ€ŒØ¯Ù‡Ø¯.</p>
+      <div class="gate-points">
+        <span class="gp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg> Ù¾Ú†â€ŒÙ‡Ø§ÛŒ Ú¯ÛŒØª Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ</span>
+        <span class="gp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16"/><path d="M3 21h18"/><circle cx="15" cy="12" r="1" fill="currentColor"/></svg> Ù†Ù‚Ø§Ø· Ø¯ÙˆØ± Ø²Ø¯Ù† Ú¯ÛŒØª ÙˆØ±ÙˆØ¯</span>
+        <span class="gp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3Z"/></svg> Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„</span>
+        <span class="gp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/></svg> Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡</span>
+      </div>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#download" data-doll="making">Ø¯Ø§Ù†Ù„ÙˆØ¯ Ù†Ø³Ø®Ù‡Ù” v0.6.4</a>
+        <a class="btn btn-ghost" href="#how" data-doll="notes">Ú†Ø·ÙˆØ± Ú©Ø§Ø± Ù…ÛŒâ€ŒÚ©Ù†Ø¯ØŸ</a>
+      </div>
+      <p class="hero-note">Ù‡Ù…Ù‡Ù” Ù…Ø±Ø§Ø­Ù„ Ø§ØªÙ…ÛŒÚ©â€ŒØ§Ù†Ø¯ Ùˆ Ø¨Ø§ ÛŒÚ© <span class="en">Rollback</span> Ú©Ø§Ù…Ù„Ø§Ù‹ Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ù†Ø¯.</p>
+      <div class="stats">
+        <span class="stat"><b>Û¸</b> Ù…Ø±Ø­Ù„Ù‡Ù” Ø®ÙˆØ¯Ú©Ø§Ø±</span>
+        <span class="stat"><b>Û°</b> Ø§ØªØµØ§Ù„ Ù…Ø³ØªÙ‚ÛŒÙ…</span>
+        <span class="stat"><b>~Û±Û·</b> Ø§ØµÙ„Ø§Ø­ Ù‡Ø¯ÙÙ…Ù†Ø¯</span>
+        <span class="stat"><b>Û±</b> Ú©Ù„ÛŒÚ© Ø¨Ø±Ú¯Ø´Øª</span>
+      </div>
+    </div>
+    <div class="appwin" id="appwin" dir="ltr">
+      <div class="appwin-bar"><span class="aw-dots"><i></i><i></i><i></i></span><span class="aw-title">Muse Cleaner v0.5.2-alpha â€” live preview</span><span class="aw-live">LIVE</span></div>
+      <div class="appwin-body">
+        <div class="aw-head">
+          <div class="aw-doll"><video id="aw-video" muted loop playsinline preload="none" poster="assets/doll-poster.webp?v=3"></video></div>
+          <div class="aw-headtxt">
+            <b>Muse Cleaner</b>
+            <span>Easy, leak-free Muse entry â€” one click.</span>
+            <span class="aw-state" id="aw-state">â— Idle Â· ready</span>
+          </div>
+          <span class="aw-ver">v0.5.2-alpha</span>
+        </div>
+        <div class="aw-chips">
+          <span class="aw-chip"><i class="g"></i>Proxy 127.0.0.1:10808</span>
+          <span class="aw-chip"><i class="g"></i>Firewall ON Â· v4+v6</span>
+          <span class="aw-chip"><i class="g"></i>Muse US exit</span>
+        </div>
+        <button class="aw-primary" id="aw-autofix" type="button">AutoFix + Launch Muse<span class="aw-bar"><i id="aw-bar-fill"></i></span></button>
+        <div class="aw-grid">
+          <button type="button" data-aw="doctor">Doctor</button>
+          <button type="button" data-aw="verify">Verify</button>
+          <button type="button" data-aw="patch">Patch</button>
+          <button type="button" data-aw="cache">Clean Cache</button>
+          <button type="button" data-aw="session">Clean Session</button>
+          <button type="button" data-aw="rollback">Rollback</button>
+        </div>
+        <div class="aw-progress">
+          <div class="aw-progress-t">PROGRESS</div>
+          <ol id="aw-steps">
+            <li>Detect local proxy</li>
+            <li>Doctor: package and endpoints</li>
+            <li>Exit guard: not Iran</li>
+            <li>Apply proxy settings (atomic)</li>
+            <li>Firewall fence (atomic)</li>
+            <li>Sync timezone and locale</li>
+            <li>Restart Muse</li>
+            <li>Verify: exit and audit</li>
+          </ol>
+        </div>
+        <div class="aw-verdict" id="aw-verdict">Ready. Press AutoFix to repair, fence, launch and verify Muse.</div>
+        <div class="aw-foot">Rollback restores everything â€” one click, fully reversible. <span class="aw-hint">Ù†Ø³Ø®Ù‡Ù” Ø²Ù†Ø¯Ù‡Ù” Ù†Ù…Ø§ÛŒØ´ÛŒ â€” Ø¯Ú©Ù…Ù‡â€ŒÙ‡Ø§ Ú©Ø§Ø± Ù…ÛŒâ€ŒÚ©Ù†Ù†Ø¯</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="community" id="community">
+  <div class="wrap">
+    <div class="community-banner reveal">
+      <img class="community-doll" src="assets/doll-poster.webp?v=3" alt="Ù…ÛŒÙˆØ²" loading="lazy">
+      <div class="community-txt">
+        <span class="community-tag">Ø¬Ø§Ù…Ø¹Ù‡Ù” Muse Cleaner</span>
+        <h2>ØªÙ†Ù‡Ø§ Ù†ÛŒØ³ØªÛŒØ› Ø¨Ù‡ Ø¬Ø§Ù…Ø¹Ù‡Ù” Ù…Ø§ Ø¨Ù¾ÛŒÙˆÙ†Ø¯</h2>
+        <p>Ù…Ø´Ú©Ù„ ÛŒØ§ Ø³Ø¤Ø§Ù„ÛŒ Ø¯Ø§Ø±ÛŒØŸ Ø¯Ø± Ú¯Ø±ÙˆÙ‡ ØªÙ„Ú¯Ø±Ø§Ù… Ø¨Ù¾Ø±Ø³ ØªØ§ Ø¨Ø§ Ù‡Ù… Ø­Ù„Ø´ Ú©Ù†ÛŒÙ…. Ø®Ø¨Ø± Ø§Ù†ØªØ´Ø§Ø± Ùˆ Ø¢Ù¾Ø¯ÛŒØªâ€ŒÙ‡Ø§ Ù‡Ù… Ø§ÙˆÙ„ Ø¯Ø± Ú©Ø§Ù†Ø§Ù„ ØªÙ„Ú¯Ø±Ø§Ù… Ù…ÛŒâ€ŒØ¢ÛŒØ¯.</p>
+        <div class="community-actions">
+          <a class="btn btn-light" href="https://t.me/WildlandsGP" target="_blank" rel="noopener">Ú¯Ø±ÙˆÙ‡ ØªÙ„Ú¯Ø±Ø§Ù… â€” Ù¾Ø´ØªÛŒØ¨Ø§Ù†ÛŒ Ùˆ Ú¯ÙØªâ€ŒÙˆÚ¯Ùˆ</a>
+          <a class="btn btn-outline-light" href="https://t.me/dallrep" target="_blank" rel="noopener">Ú©Ø§Ù†Ø§Ù„ ØªÙ„Ú¯Ø±Ø§Ù… â€” Ø®Ø¨Ø±Ù‡Ø§ Ùˆ Ø§Ù†ØªØ´Ø§Ø±</a>
+          <a class="btn btn-outline-light" href="https://github.com/dalroot/muse-cleaner" target="_blank" rel="noopener">â­ Ø³ØªØ§Ø±Ù‡ Ø¯Ø± GitHub <b id="star-count-banner"></b></a>
+        </div>
+        <p class="donate-soon">ðŸ’› Ø­Ù…Ø§ÛŒØª Ù…Ø§Ù„ÛŒ (Ø¯ÙˆÙ†ÛŒØª) Ø¨Ù‡â€ŒØ²ÙˆØ¯ÛŒ ÙØ±Ø§Ù‡Ù… Ù…ÛŒâ€ŒØ´ÙˆØ¯Ø› ÙØ¹Ù„Ø§Ù‹ ÛŒÚ© Ø³ØªØ§Ø±Ù‡ Ùˆ Ø±Ø³Ø§Ù†Ø¯Ù† Ø®Ø¨Ø±Ø´ Ø¨Ù‡ Ø¨Ù‚ÛŒÙ‡ØŒ Ø¨Ù‡ØªØ±ÛŒÙ† Ú©Ù…Ú© Ø§Ø³Øª.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="why" id="why">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">Ú†Ø±Ø§ Ø³Ø§Ø®ØªÙ‡ Ø´Ø¯ØŸ</div>
+      <h2 class="sec-title">Ú¯ÛŒØª Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ Ù†Ø¨Ø§ÛŒØ¯ ØªØµÙ…ÛŒÙ… Ø¨Ú¯ÛŒØ±Ø¯ Ú†Ù‡ Ú©Ø³ÛŒ Ø§Ø¨Ø²Ø§Ø± Ø¯Ø§Ø±Ø¯</h2>
+      <p class="sec-sub">Muse Ø¨Ø±Ø§ÛŒ Ù…ÛŒÙ„ÛŒÙˆÙ†â€ŒÙ‡Ø§ Ù†ÙØ± Ù¾Ø´Øª ÛŒÚ© Ú¯ÛŒØª Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ Ù‚ÙÙ„ Ø§Ø³ØªØ› Ù†Ù‡ Ø¨Ù‡â€ŒØ®Ø§Ø·Ø± Ø®ÙˆØ¯Ø´Ø§Ù†ØŒ Ø¨Ù‡â€ŒØ®Ø§Ø·Ø± Ø¬ØºØ±Ø§ÙÛŒØ§. Muse Cleaner Ø¨Ø±Ø§ÛŒ Ø¨ÛŒâ€ŒØ§Ø«Ø± Ú©Ø±Ø¯Ù† Ù‡Ù…ÛŒÙ† Ú¯ÛŒØª Ø³Ø§Ø®ØªÙ‡ Ø´Ø¯Ù‡: ÙˆØ±ÙˆØ¯ ØªÙ…ÛŒØ²ØŒ Ø¨Ø¯ÙˆÙ† Ù†Ø´Øª Ùˆ Ù‚Ø§Ø¨Ù„ Ø¨Ø±Ú¯Ø´Øª.</p>
+    </div>
+    <div class="why-grid">
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/></svg></div><h3>Ù…Ø³Ø¦Ù„Ù‡: Ú¯ÛŒØª Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ</h3><p>Ø¨Ø±Ø±Ø³ÛŒâ€ŒÙ‡Ø§ÛŒ Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ Ùˆ Ù†Ø´Øªâ€ŒÙ‡Ø§ÛŒ Ø±ÛŒØ² â€” Ø¢ÛŒâ€ŒÙ¾ÛŒ Ù…Ø³ØªÙ‚ÛŒÙ…ØŒ Ù…Ù†Ø·Ù‚Ù‡Ù” Ø²Ù…Ø§Ù†ÛŒ Ù†Ø§Ù‡Ù…Ø§Ù‡Ù†Ú¯ØŒ Ø§ØªØµØ§Ù„â€ŒÙ‡Ø§ÛŒ Ø¨ÛŒØ±ÙˆÙ† Ø§Ø² Ù¾Ø±ÙˆÚ©Ø³ÛŒ â€” ÙˆØ±ÙˆØ¯ Ø±Ø§ Ø®Ø±Ø§Ø¨ Ù…ÛŒâ€ŒÚ©Ù†Ù†Ø¯ Ùˆ Ø­Ø³Ø§Ø¨ Ø±Ø§ Ø¨Ù‡ Ø®Ø·Ø± Ù…ÛŒâ€ŒØ§Ù†Ø¯Ø§Ø²Ù†Ø¯.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3Z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Ù¾Ø§Ø³Ø®: Ø­ØµØ§Ø± Ú©Ø§Ù…Ù„</h3><p>ÙØ§ÛŒØ±ÙˆØ§Ù„ ÙˆÛŒÙ†Ø¯ÙˆØ² ÙÙ‚Ø· ÛŒÚ© Ø±Ø§Ù‡ Ø¨Ø±Ø§ÛŒ Muse Ø¨Ø§Ø² Ù…ÛŒâ€ŒÚ¯Ø°Ø§Ø±Ø¯: Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ù„ÛŒ Ø®ÙˆØ¯Øª. Ø¨Ù‚ÛŒÙ‡Ù” Ù…Ø³ÛŒØ±Ù‡Ø§ Ø¨Ø³ØªÙ‡â€ŒØ§Ù†Ø¯ Ùˆ Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡ Ø«Ø§Ø¨Øª Ù…ÛŒâ€ŒÚ©Ù†Ø¯ Ù‡ÛŒÚ† Ø§ØªØµØ§Ù„ÛŒ Ø¨ÛŒØ±ÙˆÙ† Ù†Ø±ÙØªÙ‡ Ø§Ø³Øª.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1-1 6"/><path d="M3 4v6h6"/></svg></div><h3>Ø¨Ø¯ÙˆÙ† Ø±ÛŒØ³Ú© Ù…Ø§Ù†Ø¯Ú¯Ø§Ø±</h3><p>Ù‡Ø± ØªØºÛŒÛŒØ± Ø§ÙˆÙ„ Ù¾Ø´ØªÛŒØ¨Ø§Ù† Ú¯Ø±ÙØªÙ‡ Ù…ÛŒâ€ŒØ´ÙˆØ¯ØŒ Ø¨Ø¹Ø¯ Ø§Ø¹Ù…Ø§Ù„ Ùˆ Ø¨Ø§Ø²Ø®ÙˆØ§Ù†ÛŒ Ù…ÛŒâ€ŒØ´ÙˆØ¯. Ø§Ú¯Ø± Ú†ÛŒØ²ÛŒ Ù†Ø§Ù‡Ù…Ø§Ù‡Ù†Ú¯ Ø¨ÙˆØ¯ØŒ Ù‡Ù…Ù‡â€ŒÚ†ÛŒØ² Ø®ÙˆØ¯Ú©Ø§Ø± Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø¯. ÛŒÚ© Ú©Ù„ÛŒÚ©ØŒ Ø¨Ø§Ø²Ú¯Ø´Øª Ú©Ø§Ù…Ù„.</p></div>
+    </div>
+    <div class="gate reveal" id="gatebox">
+      <div class="gate-stage">
+        <div class="gate-behind"><div><img src="assets/doll-poster.webp?v=3" alt="Ù…ÛŒÙˆØ²"><b>ÙˆØ±ÙˆØ¯ Ø¢Ø²Ø§Ø¯ Ø´Ø¯</b></div></div>
+        <div class="gate-door r"></div><div class="gate-door l"></div>
+        <div class="gate-sign">â›” Ú¯ÛŒØª Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ</div>
+      </div>
+      <div>
+        <h3>Ù†Ù‚Ø§Ø· Ø¯ÙˆØ± Ø²Ø¯Ù† Ú¯ÛŒØªØŒ ÛŒÚ©ÛŒâ€ŒÛŒÚ©ÛŒ</h3>
+        <p>Ú¯ÛŒØª ÛŒÚ© Ø¯Ø± Ù†ÛŒØ³ØªØ› Ú†Ù†Ø¯ Ù‚ÙÙ„ Ù¾Ø´Øª Ø³Ø± Ù‡Ù… Ø§Ø³Øª. Muse Cleaner Ù‡Ø± Ù‚ÙÙ„ Ø±Ø§ Ø§Ø² Ù†Ù‚Ø·Ù‡Ù” Ø¯Ø±Ø³ØªØ´ Ø¨Ø§Ø² Ù…ÛŒâ€ŒÚ©Ù†Ø¯:</p>
+        <div class="pts">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg> Ù¾Ú† Ú¯ÛŒØª Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ â€” Ø¨Ø±Ø±Ø³ÛŒ Ù…Ù†Ø·Ù‚Ù‡ Ø®Ù†Ø«ÛŒ Ù…ÛŒâ€ŒØ´ÙˆØ¯</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16"/><path d="M3 21h18"/><circle cx="15" cy="12" r="1" fill="currentColor"/></svg> Ù¾Ú† Ú¯ÛŒØª ÙˆØ±ÙˆØ¯ â€” Ù…Ø³ÛŒØ± ÙˆØ±ÙˆØ¯ Ø§Ø² Ø¨Ù†â€ŒØ¨Ø³Øª Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø¯</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11l4.5-2.5Z"/></svg> Ù¾Ú† Ø§Ù†ØªØ®Ø§Ø¨ Ù…Ø³ÛŒØ± â€” Ù…Ø³ÛŒØ± Ø¯Ø±Ø³Øª Ù†Ø´Ø³Øª Ø§Ù†ØªØ®Ø§Ø¨ Ù…ÛŒâ€ŒØ´ÙˆØ¯</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3Z"/></svg> Ø­ØµØ§Ø± Ø´Ø¨Ú©Ù‡ â€” Ù‡ÛŒÚ† Ø§ØªØµØ§Ù„ÛŒ Ø§Ø² Ú©Ù†Ø§Ø± Ú¯ÛŒØª Ø±Ø¯ Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯</span>
+        </div>
+      </div>
+    </div>
+    <div class="countries reveal">
+      <h3>Ú©Ø¯Ø§Ù… Ú©Ø´ÙˆØ±Ù‡Ø§ Ù¾Ø´Øª Ú¯ÛŒØª ØªØ­Ø±ÛŒÙ…â€ŒØ§Ù†Ø¯ØŸ</h3>
+      <p>ØªØ­Ø±ÛŒÙ… Ø¬Ø§Ù…Ø¹ Ø¢Ù…Ø±ÛŒÚ©Ø§ Ø§Ù…Ø±ÙˆØ² Ø§ÛŒÙ†â€ŒÙ‡Ø§ Ø±Ø§ Ù…ÛŒâ€ŒØ¨Ù†Ø¯Ø¯: <b>Ø§ÛŒØ±Ø§Ù†ØŒ Ú©ÙˆØ¨Ø§ Ùˆ Ú©Ø±Ù‡Ù” Ø´Ù…Ø§Ù„ÛŒ</b> Ùˆ Ù…Ù†Ø§Ø·Ù‚ Ú©Ø±ÛŒÙ…Ù‡ØŒ Ø¯ÙˆÙ†ØªØ³Ú© Ùˆ Ù„ÙˆÙ‡Ø§Ù†Ø³Ú©. Ø³ÙˆØ±ÛŒÙ‡ Ø§Ø² ØªØ­Ø±ÛŒÙ… Ø¬Ø§Ù…Ø¹ Ø¨ÛŒØ±ÙˆÙ† Ø¢Ù…Ø¯Ù‡ Ø§Ù…Ø§ Ø¨ÛŒØ´ØªØ± Ø³Ø±ÙˆÛŒØ³â€ŒÙ‡Ø§ Ù‡Ù†ÙˆØ² Ø¯Ø± Ø±Ø§ Ø¨Ù‡ Ø±ÙˆÛŒØ´ Ù…ÛŒâ€ŒØ¨Ù†Ø¯Ù†Ø¯Ø› Ø±ÙˆØ³ÛŒÙ‡ØŒ Ø¨Ù„Ø§Ø±ÙˆØ³ØŒ ÙˆÙ†Ø²ÙˆØ¦Ù„Ø§ Ùˆ Ù…ÛŒØ§Ù†Ù…Ø§Ø± Ù‡Ù… Ø²ÛŒØ± ØªØ­Ø±ÛŒÙ…â€ŒÙ‡Ø§ÛŒ Ø³Ù†Ú¯ÛŒÙ† Ù‡Ø¯ÙÙ…Ù†Ø¯Ù†Ø¯. Muse Cleaner Ø¨Ø±Ø§ÛŒ Ù…Ø±Ø¯Ù… Ù‡Ù…Ù‡Ù” Ø§ÛŒÙ† Ø³Ø±Ø²Ù…ÛŒÙ†â€ŒÙ‡Ø§Ø³Øª.</p>
+      <div class="cchips">
+        <span>ðŸ‡®ðŸ‡· Ø§ÛŒØ±Ø§Ù†</span><span>ðŸ‡¨ðŸ‡º Ú©ÙˆØ¨Ø§</span><span>ðŸ‡°ðŸ‡µ Ú©Ø±Ù‡Ù” Ø´Ù…Ø§Ù„ÛŒ</span><span>ðŸ‡¸ðŸ‡¾ Ø³ÙˆØ±ÛŒÙ‡</span><span>ðŸ‡·ðŸ‡º Ø±ÙˆØ³ÛŒÙ‡</span><span>ðŸ‡§ðŸ‡¾ Ø¨Ù„Ø§Ø±ÙˆØ³</span><span>ðŸ‡»ðŸ‡ª ÙˆÙ†Ø²ÙˆØ¦Ù„Ø§</span><span>ðŸ‡²ðŸ‡² Ù…ÛŒØ§Ù†Ù…Ø§Ø±</span><span>Ú©Ø±ÛŒÙ…Ù‡ Â· Ø¯ÙˆÙ†ØªØ³Ú© Â· Ù„ÙˆÙ‡Ø§Ù†Ø³Ú©</span>
+      </div>
+    </div>
+    <div class="quote reveal">Ù‡Ù…Ù‡ Ø­Ù‚ Ø¯Ø§Ø±Ù† Ø§Ø² Ø§Ø¨Ø²Ø§Ø±Ù‡Ø§ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ú©Ù†Ù†.<br><span>Ù…Ø±Ø¯Ù… Ø§ÛŒØ±Ø§Ù†ØŒ Ú©ÙˆØ¨Ø§ØŒ Ø³ÙˆØ±ÛŒÙ‡ Ùˆ Ø¨Ù‚ÛŒÙ‡Ù” Ú©Ø´ÙˆØ±Ù‡Ø§ÛŒ ØªØ­Ø±ÛŒÙ…ÛŒ Ù‡ÛŒÚ† Ú¯Ù†Ø§Ù‡ÛŒ Ù†Ø¯Ø§Ø±Ù†.</span></div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">AutoFix</div>
+      <h2 class="sec-title">Ù‡Ø´Øª Ù…Ø±Ø­Ù„Ù‡ØŒ ÛŒÚ© Ú©Ù„ÛŒÚ©</h2>
+      <p class="sec-sub">Ø¯Ú©Ù…Ù‡Ù” Ø§ØµÙ„ÛŒ Ø±Ø§ Ù…ÛŒâ€ŒØ²Ù†ÛŒØ› Muse Cleaner Ø¨Ù‚ÛŒÙ‡â€ŒØ§Ø´ Ø±Ø§ Ø§Ù†Ø¬Ø§Ù… Ù…ÛŒâ€ŒØ¯Ù‡Ø¯ Ùˆ Ø¯Ø± Ù‡Ø± Ù…Ø±Ø­Ù„Ù‡ Ù†ØªÛŒØ¬Ù‡ Ø±Ø§ Ù†Ø´Ø§Ù† Ù…ÛŒâ€ŒØ¯Ù‡Ø¯. Ø§Ú¯Ø± Ø­ØµØ§Ø± ØªØ£ÛŒÛŒØ¯ Ù†Ø´ÙˆØ¯ØŒ Muse Ø§ØµÙ„Ø§Ù‹ Ø§Ø¬Ø±Ø§ Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal" data-n="Û±"><h4>Ù¾ÛŒØ¯Ø§ Ú©Ø±Ø¯Ù† Ù¾Ø±ÙˆÚ©Ø³ÛŒ</h4><p>Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ù„ÛŒ ÙØ¹Ø§Ù„ Ø±ÙˆÛŒ Ø³ÛŒØ³ØªÙ…Øª Ø±Ø§ Ø®ÙˆØ¯Ø´ ØªØ´Ø®ÛŒØµ Ù…ÛŒâ€ŒØ¯Ù‡Ø¯.</p><span class="ok">Ø®ÙˆØ¯Ú©Ø§Ø±</span></div>
+      <div class="step reveal" data-n="Û²"><h4>Doctor</h4><p>Ø¨Ø³ØªÙ‡Ù” MuseØŒ WebView2 Ùˆ Ù†Ù‚Ø·Ù‡â€ŒÙ‡Ø§ÛŒ Ù¾Ø§ÛŒØ§Ù†ÛŒ Ø±Ø§ Ø¨Ø±Ø±Ø³ÛŒ Ù…ÛŒâ€ŒÚ©Ù†Ø¯.</p><span class="ok">Ø¨Ø±Ø±Ø³ÛŒ Ø²Ù†Ø¯Ù‡</span></div>
+      <div class="step reveal" data-n="Û³"><h4>Ù†Ú¯Ù‡Ø¨Ø§Ù† Ø®Ø±ÙˆØ¬ÛŒ</h4><p>Ø§Ú¯Ø± Ø®Ø±ÙˆØ¬ÛŒ Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ú©Ø´ÙˆØ± Ù…Ø³Ø¯ÙˆØ¯ Ø¨Ø§Ø´Ø¯ØŒ Ù‚Ø¨Ù„ Ø§Ø² Ù‡Ø± ØªØºÛŒÛŒØ±ÛŒ Ù…ØªÙˆÙ‚Ù Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p><span class="ok">Ø§ÛŒÙ…Ù†ÛŒ Ø§ÙˆÙ„</span></div>
+      <div class="step reveal" data-n="Û´"><h4>Ø§Ø¹Ù…Ø§Ù„ Ù¾Ø±ÙˆÚ©Ø³ÛŒ</h4><p>Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ø³ÛŒØ³ØªÙ… Ùˆ Ù…Ø­ÛŒØ· Ú©Ø§Ø±Ø¨Ø±ØŒ Ø§ØªÙ…ÛŒÚ© Ùˆ Ø¨Ø§ Ø¨Ø§Ø²Ø®ÙˆØ§Ù†ÛŒ ØªØ£ÛŒÛŒØ¯ Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p><span class="ok">Ø§ØªÙ…ÛŒÚ©</span></div>
+      <div class="step reveal" data-n="Ûµ"><h4>Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„</h4><p>Ù‡Ù…Ù‡Ù” ÙØ§ÛŒÙ„â€ŒÙ‡Ø§ÛŒ Muse ÙÙ‚Ø· Ø§Ø² Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ù„ÛŒ Ø¹Ø¨ÙˆØ± Ù…ÛŒâ€ŒÚ©Ù†Ù†Ø¯Ø› IPv4 Ùˆ IPv6 Ùˆ UDP.</p><span class="ok">Ø§ØªÙ…ÛŒÚ©</span></div>
+      <div class="step reveal" data-n="Û¶"><h4>Ù‡Ù…Ø§Ù‡Ù†Ú¯â€ŒØ³Ø§Ø²ÛŒ Ù…Ø­ÛŒØ·</h4><p>Ù…Ù†Ø·Ù‚Ù‡Ù” Ø²Ù…Ø§Ù†ÛŒØŒ Ù„ÙˆÚ©ÛŒÙ„ Ùˆ GeoID Ø¨Ø§ Ø®Ø±ÙˆØ¬ÛŒ Ù¾Ø±ÙˆÚ©Ø³ÛŒ ÛŒÚ©ÛŒ Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p><span class="ok">Ù‡Ù…Ø§Ù‡Ù†Ú¯</span></div>
+      <div class="step reveal" data-n="Û·"><h4>Ø±ÛŒâ€ŒØ§Ø³ØªØ§Ø±Øª Muse</h4><p>Muse Ø¨Ø§ Ù…Ø­ÛŒØ· ØªØ§Ø²Ù‡ Ùˆ Ø­ØµØ§Ø± ÙØ¹Ø§Ù„ Ø¯ÙˆØ¨Ø§Ø±Ù‡ Ø§Ø¬Ø±Ø§ Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p><span class="ok">ØªÙ…ÛŒØ²</span></div>
+      <div class="step reveal" data-n="Û¸"><h4>Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡</h4><p>Ù‡Ù…Ù‡Ù” Ø§ØªØµØ§Ù„â€ŒÙ‡Ø§ÛŒ Muse Ø´Ù…Ø±Ø¯Ù‡ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯: Ù¾Ø±ÙˆÚ©Ø³ÛŒâ€ŒØ´Ø¯Ù‡ØŒ Ù…Ø­Ù„ÛŒ ÛŒØ§ Ù†Ø´Øªâ€ŒÚ©Ø±Ø¯Ù‡.</p><span class="ok">ØµÙØ± Ù†Ø´Øª</span></div>
+    </div>
+    <div class="reveal" style="margin-top:26px;text-align:center">
+      <a class="btn btn-ghost" href="#tutorial" data-doll="notes">Ø¢Ù…ÙˆØ²Ø´ Ù‚Ø¯Ù…â€ŒØ¨Ù‡â€ŒÙ‚Ø¯Ù… Ø§Ø¬Ø±Ø§ â†“</a>
+    </div>
+  </div>
+</section>
+
+<section id="tutorial" style="padding-top:10px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">Ø¢Ù…ÙˆØ²Ø´</div>
+      <h2 class="sec-title">Ø¯Ø± Ù¾Ù†Ø¬ Ù‚Ø¯Ù…ØŒ Ø§Ø² Ú¯ÛŒØª Ø±Ø¯ Ø´Ùˆ</h2>
+      <p class="sec-sub">Ø§Ø² Ø±ÙˆØ´Ù†â€ŒÚ©Ø±Ø¯Ù† Ù¾Ø±ÙˆÚ©Ø³ÛŒ ØªØ§ Ø¯ÛŒØ¯Ù† Ù†ØªÛŒØ¬Ù‡Ù” Ù…Ù…ÛŒØ²ÛŒØ› Ù‡Ø± Ù‚Ø¯Ù… Ø¯Ù‚ÛŒÙ‚Ø§Ù‹ Ù‡Ù…Ø§Ù† Ø§Ø³Øª Ú©Ù‡ Ø¯Ø± Ø¨Ø±Ù†Ø§Ù…Ù‡ Ù…ÛŒâ€ŒØ¨ÛŒÙ†ÛŒ. Ù¾Ù†Ø¬Ø±Ù‡Ù” Ø²Ù†Ø¯Ù‡Ù” Ø¨Ø§Ù„Ø§ÛŒ ØµÙØ­Ù‡ Ø±Ø§ Ù‡Ù… Ù…ÛŒâ€ŒØªÙˆØ§Ù†ÛŒ Ù‡Ù…ÛŒÙ† Ø­Ø§Ù„Ø§ Ø§Ù…ØªØ­Ø§Ù† Ú©Ù†ÛŒ.</p>
+    </div>
+    <div class="tut-grid">
+      <div class="tut reveal"><span class="tut-n">Û±</span><h3>Ù¾Ø±ÙˆÚ©Ø³ÛŒâ€ŒØ§Øª Ø±Ø§ Ø±ÙˆØ´Ù† Ú©Ù†</h3><p>Ú©Ù„Ø§ÛŒÙ†Øª VPN ÛŒØ§ Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ù„ÛŒâ€ŒØ§Øª (Ù…Ø«Ù„ v2rayN) Ø±Ø§ Ø§Ø¬Ø±Ø§ Ú©Ù†. Muse Cleaner Ø®ÙˆØ¯Ø´ Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ø±Ø§ Ø±ÙˆÛŒ Ù¾ÙˆØ±Øªâ€ŒÙ‡Ø§ÛŒ Ø±Ø§ÛŒØ¬ Ù¾ÛŒØ¯Ø§ Ù…ÛŒâ€ŒÚ©Ù†Ø¯Ø› Ù„Ø§Ø²Ù… Ù†ÛŒØ³Øª Ú†ÛŒØ²ÛŒ Ø±Ø§ Ø¯Ø³ØªÛŒ ÙˆØ§Ø±Ø¯ Ú©Ù†ÛŒ.</p></div>
+      <div class="tut reveal"><span class="tut-n">Û²</span><h3>Ø¨Ø±Ù†Ø§Ù…Ù‡ Ø±Ø§ Ø¨Ø§Ø² Ú©Ù†</h3><p>Muse Cleaner Ø±Ø§ Ø§Ø¬Ø±Ø§ Ú©Ù†. Ø³Ù‡ Ù†Ø´Ø§Ù†Ú¯Ø± Ø¨Ø§Ù„Ø§ÛŒ Ø¨Ø±Ù†Ø§Ù…Ù‡ ÙˆØ¶Ø¹ÛŒØª Ø±Ø§ Ù†Ø´Ø§Ù† Ù…ÛŒâ€ŒØ¯Ù‡Ù†Ø¯: Ù¾Ø±ÙˆÚ©Ø³ÛŒØŒ Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ Ùˆ Ø®Ø±ÙˆØ¬ÛŒ Muse. Ø¹Ø±ÙˆØ³Ú© Ù…ÛŒÙˆØ² Ù‡Ù… ÙˆØ¶Ø¹ÛŒØª Ù„Ø­Ø¸Ù‡â€ŒØ§ÛŒ Ø±Ø§ Ù…ÛŒâ€ŒÚ¯ÙˆÛŒØ¯.</p></div>
+      <div class="tut reveal"><span class="tut-n">Û³</span><h3>AutoFix Ø±Ø§ Ø¨Ø²Ù†</h3><p>ÛŒÚ© Ú©Ù„ÛŒÚ© Ú©Ø§ÙÛŒ Ø§Ø³Øª. Ù‡Ø´Øª Ù…Ø±Ø­Ù„Ù‡ Ø¨Ù‡â€ŒØªØ±ØªÛŒØ¨ Ø§Ø¬Ø±Ø§ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯: Ù¾ÛŒØ¯Ø§ Ú©Ø±Ø¯Ù† Ù¾Ø±ÙˆÚ©Ø³ÛŒØŒ DoctorØŒ Ù†Ú¯Ù‡Ø¨Ø§Ù† Ø®Ø±ÙˆØ¬ÛŒØŒ Ø§Ø¹Ù…Ø§Ù„ Ù¾Ø±ÙˆÚ©Ø³ÛŒØŒ Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ØŒ Ù‡Ù…Ø§Ù‡Ù†Ú¯ÛŒ Ù…Ø­ÛŒØ·ØŒ Ø±ÛŒâ€ŒØ§Ø³ØªØ§Ø±Øª Muse Ùˆ Ù…Ù…ÛŒØ²ÛŒ. Ø§Ú¯Ø± ÙˆÛŒÙ†Ø¯ÙˆØ² Ø§Ø¬Ø§Ø²Ù‡Ù” Ù…Ø¯ÛŒØ± Ø®ÙˆØ§Ø³ØªØŒ ØªØ£ÛŒÛŒØ¯ Ú©Ù†Ø› Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ Ø¨Ù‡ Ø¢Ù† Ù†ÛŒØ§Ø² Ø¯Ø§Ø±Ø¯.</p></div>
+      <div class="tut reveal"><span class="tut-n">Û´</span><h3>Ù†ØªÛŒØ¬Ù‡ Ø±Ø§ Ø¨Ø¨ÛŒÙ†</h3><p>Ø¯Ø± Ù¾Ø§ÛŒØ§Ù†ØŒ Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡ ØªØ¹Ø¯Ø§Ø¯ Ø§ØªØµØ§Ù„â€ŒÙ‡Ø§ÛŒ Ù¾Ø±ÙˆÚ©Ø³ÛŒâ€ŒØ´Ø¯Ù‡ Ùˆ Ù†Ø´Øªâ€ŒÙ‡Ø§ Ø±Ø§ Ù†Ø´Ø§Ù† Ù…ÛŒâ€ŒØ¯Ù‡Ø¯. Â«ALL GOODÂ» ÛŒØ¹Ù†ÛŒ Ù‡Ù…Ù‡Ù” ØªØ±Ø§ÙÛŒÚ© Muse Ø§Ø² Ù¾Ø±ÙˆÚ©Ø³ÛŒ ØªÙˆ Ù…ÛŒâ€ŒÚ¯Ø°Ø±Ø¯ Ùˆ Ù‡ÛŒÚ† Ø§ØªØµØ§Ù„ Ù…Ø³ØªÙ‚ÛŒÙ…ÛŒ Ø¨ÛŒØ±ÙˆÙ† Ù†Ø±ÙØªÙ‡ Ø§Ø³Øª.</p></div>
+      <div class="tut reveal"><span class="tut-n">Ûµ</span><h3>Ø§Ú¯Ø± Ù…Ø´Ú©Ù„ÛŒ Ø¨ÙˆØ¯ØŒ Ø¨Ø±Ú¯Ø±Ø¯</h3><p>Ø¯Ú©Ù…Ù‡Ù” Rollback Ù‡Ù…Ù‡â€ŒÚ†ÛŒØ² â€” Ù¾Ø±ÙˆÚ©Ø³ÛŒØŒ Ø­ØµØ§Ø±ØŒ Ù…Ø­ÛŒØ· Ùˆ Ù¾Ú†â€ŒÙ‡Ø§ â€” Ø±Ø§ Ø¨Ù‡ Ø­Ø§Ù„Øª Ø§ÙˆÙ„ Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø§Ù†Ø¯Ø› Ø­ØªÛŒ Ø¨Ø¯ÙˆÙ† Ø§ÛŒÙ†ØªØ±Ù†Øª. Ù‚Ø¨Ù„ Ø§Ø² Ø²Ø¯Ù† Patch Ù‡Ù… Muse Ø±Ø§ Ø¨Ø¨Ù†Ø¯ ØªØ§ ÙØ§ÛŒÙ„â€ŒÙ‡Ø§ÛŒØ´ Ø¢Ø²Ø§Ø¯ Ø¨Ø§Ø´Ù†Ø¯.</p></div>
+      <div class="tut reveal tut-tip"><span class="tut-n">!</span><h3>Ù†Ú©ØªÙ‡Ù” Ù…Ù‡Ù…</h3><p>Ø§Ú¯Ø± Ø®Ø±ÙˆØ¬ÛŒ Ù¾Ø±ÙˆÚ©Ø³ÛŒâ€ŒØ§Øª Ø§ÛŒØ±Ø§Ù† Ø¨Ø§Ø´Ø¯ØŒ Ø¨Ø±Ù†Ø§Ù…Ù‡ Ù‚Ø¨Ù„ Ø§Ø² Ù‡Ø± ØªØºÛŒÛŒØ±ÛŒ Ù…ØªÙˆÙ‚Ù Ù…ÛŒâ€ŒØ´ÙˆØ¯. Ø§ÙˆÙ„ Ø®Ø±ÙˆØ¬ÛŒ Ø±Ø§ Ø¯Ø±Ø³Øª Ú©Ù†ØŒ Ø¨Ø¹Ø¯ AutoFix Ø¨Ø²Ù†.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="features" style="background:linear-gradient(180deg,var(--bg),var(--bg2))">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">Ù‚Ø§Ø¨Ù„ÛŒØªâ€ŒÙ‡Ø§</div>
+      <h2 class="sec-title">Ú©ÙˆÚ†Ú©ØŒ Ø³Ø±ÛŒØ¹ØŒ Ú©Ø§Ù…Ù„</h2>
+      <p class="sec-sub">ÛŒÚ© Ø¨Ø§ÛŒÙ†Ø±ÛŒ Ø¨ÙˆÙ…ÛŒ ÙˆÛŒÙ†Ø¯ÙˆØ² Ø¨Ø¯ÙˆÙ† ÙˆØ§Ø¨Ø³ØªÚ¯ÛŒØ› Ø¨Ø§ Ø³Ù‡ Ú†Ù‡Ø±Ù‡: Ø±Ø§Ø¨Ø· Ú¯Ø±Ø§ÙÛŒÚ©ÛŒØŒ ØªØ±Ù…ÛŒÙ†Ø§Ù„ Ù…Ø¯Ø±Ù† Ùˆ Ø®Ø· ÙØ±Ù…Ø§Ù†.</p>
+    </div>
+    <div class="feat-grid">
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3Z"/><path d="M8.5 12h7M12 8.5v7"/></svg></div><span class="tag tag-coral">Ù‡Ø³ØªÙ‡</span><h3>Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ Ø¨ÙˆÙ…ÛŒ</h3><p>Ù‚ÙˆØ§Ù†ÛŒÙ† Ø§Ø² Ø±ÙˆÛŒ Ø¯Ø±Ø®Øª ÙˆØ§Ù‚Ø¹ÛŒ Ù†ØµØ¨ Ø³Ø§Ø®ØªÙ‡ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯Ø› Ù‡Ù…Ù‡Ù” ÙØ§ÛŒÙ„â€ŒÙ‡Ø§ÛŒ Ø§Ø¬Ø±Ø§ÛŒÛŒ Muse Ùˆ WebView2ØŒ Ø±ÙˆÛŒ IPv4 Ùˆ IPv6 Ùˆ UDP. Ø§Ø¹Ù…Ø§Ù„ Ùˆ Ø­Ø°ÙØŒ Ø§ØªÙ…ÛŒÚ© Ùˆ Ø¨Ø§ ØªØ£ÛŒÛŒØ¯ Ø¨Ø§Ø²Ø®ÙˆØ§Ù†ÛŒ.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/></svg></div><span class="tag tag-green">Ø§Ø¹ØªÙ…Ø§Ø¯</span><h3>Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡Ù” Ø§ØªØµØ§Ù„</h3><p>Ø¬Ø¯ÙˆÙ„ Ø§ØªØµØ§Ù„â€ŒÙ‡Ø§ÛŒ Ø³ÛŒØ³ØªÙ… Ø±Ø§ Ù…Ø³ØªÙ‚ÛŒÙ… Ù…ÛŒâ€ŒØ®ÙˆØ§Ù†Ø¯ Ùˆ Ù‡Ø± Ø§ØªØµØ§Ù„ Muse Ø±Ø§ Ø·Ø¨Ù‚Ù‡â€ŒØ¨Ù†Ø¯ÛŒ Ù…ÛŒâ€ŒÚ©Ù†Ø¯: Ø§Ø² Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ú¯Ø°Ø´ØªÙ‡ØŒ Ù…Ø­Ù„ÛŒØŒ ÛŒØ§ Ù†Ø´Øª. Ø­Ø¯Ø³ Ù†Ù…ÛŒâ€ŒØ²Ù†Ø¯Ø› Ù…ÛŒâ€ŒØ´Ù…Ø§Ø±Ø¯.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v6a4 4 0 0 0 8 0V3"/><path d="M9 13v3a5 5 0 0 0 10 0v-1"/><circle cx="19" cy="12" r="2"/></svg></div><span class="tag tag-coral">Ù‡Ø³ØªÙ‡</span><h3>Doctor</h3><p>Ø³Ù„Ø§Ù…Øª Ø¨Ø³ØªÙ‡ØŒ Ù†Ø³Ø®Ù‡Ù” WebView2ØŒ Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ùˆ Ù†Ù‚Ø·Ù‡â€ŒÙ‡Ø§ÛŒ Ù¾Ø§ÛŒØ§Ù†ÛŒ Muse Ø±Ø§ Ù…ÙˆØ§Ø²ÛŒ Ø¨Ø±Ø±Ø³ÛŒ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ Ùˆ ÙˆØ¶Ø¹ÛŒØª Ú¯ÛŒØªâ€ŒÙ‡Ø§ Ø±Ø§ Ù‡Ù…Ø§Ù†â€ŒØ·ÙˆØ± Ú©Ù‡ Ù‡Ø³Øª Ú¯Ø²Ø§Ø±Ø´ Ù…ÛŒâ€ŒØ¯Ù‡Ø¯.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 1 5.6-3.9l-3 3 1.4 2.6 3-1.4a4 4 0 0 1-5.3 4.7L8 20a2.1 2.1 0 0 1-3-3l8.5-8.2a4 4 0 0 1 1-2.3Z"/></svg></div><span class="tag tag-amber">Ø¯Ø§Ø®Ù„ÛŒ</span><h3>Ù…Ø¬Ù…ÙˆØ¹Ù‡Ù” Ø§ØµÙ„Ø§Ø­Ø§Øª</h3><p>Ø­Ø¯ÙˆØ¯ Û±Û· Ø§ØµÙ„Ø§Ø­ Ù‡Ø¯ÙÙ…Ù†Ø¯ Ø±ÙˆÛŒ Ú©Ù„Ø§ÛŒÙ†Øª ÙˆÛŒÙ†Ø¯ÙˆØ²ÛŒØŒ Ù‡Ø± Ú©Ø¯Ø§Ù… Ø¨Ø§ Ù¾Ø´ØªÛŒØ¨Ø§Ù†ØŒ Ù‡Ø´ Ùˆ Ø¯Ø±ÙˆØ§Ø²Ù‡Ù” Ù†Ø³Ø®Ù‡. Ø¬Ø²Ø¦ÛŒØ§Øª Ø§ÛŒÙ† Ø¨Ø®Ø´ Ù†Ø²Ø¯ Ø®ÙˆØ¯Ù…Ø§Ù† Ù…ÛŒâ€ŒÙ…Ø§Ù†Ø¯.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3l3 5-4 2-2-4 3-3Z"/><path d="M10 10 4 20c3 1 8 0 10-2l-4-8Z"/></svg></div><span class="tag tag-green">Ø§ÛŒÙ…Ù†ÛŒ</span><h3>Ù¾Ø§Ú©â€ŒØ³Ø§Ø²ÛŒ Ø¨Ø§ Ù¾Ø´ØªÛŒØ¨Ø§Ù†</h3><p>Ù¾Ø§Ú©â€ŒØ³Ø§Ø²ÛŒ Ú©Ø´ Ùˆ Ù†Ø´Ø³ØªØŒ Ù‚Ø¨Ù„ Ø§Ø² Ø­Ø°Ù Ø§Ø² Ù‡Ù…Ù‡â€ŒÚ†ÛŒØ² Ù†Ø³Ø®Ù‡Ù” Ù¾Ø´ØªÛŒØ¨Ø§Ù† ÙØ´Ø±Ø¯Ù‡ Ù…ÛŒâ€ŒÚ¯ÛŒØ±Ø¯ Ùˆ Ø¨Ø§ ÛŒÚ© ÙØ±Ù…Ø§Ù† Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø§Ù†Ø¯.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><span class="tag tag-coral">ØªØ¬Ø±Ø¨Ù‡</span><h3>Ø³Ù‡ Ú†Ù‡Ø±Ù‡ØŒ ÛŒÚ© Ù…ÙˆØªÙˆØ±</h3><p>Ø±Ø§Ø¨Ø· Ú¯Ø±Ø§ÙÛŒÚ©ÛŒ Ø²Ù†Ø¯Ù‡ Ø¨Ø§ Ø¹Ø±ÙˆØ³Ú© Ù…ØªØ­Ø±Ú© Ù…ÛŒÙˆØ²ØŒ ØªØ±Ù…ÛŒÙ†Ø§Ù„ ØªÙ…Ø§Ù…â€ŒØµÙØ­Ù‡ Ø¨Ø§ Ú©Ù„ÛŒØ¯Ù‡Ø§ÛŒ Ø¬Ù‡Øªâ€ŒØ¯Ø§Ø±ØŒ Ùˆ Ø®Ø· ÙØ±Ù…Ø§Ù† Ú©Ø§Ù…Ù„ Ø¨Ø±Ø§ÛŒ Ø§Ø³Ú©Ø±ÛŒÙ¾Øªâ€ŒÙ‡Ø§.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="download" style="padding-top:10px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">Ø¯Ø§Ù†Ù„ÙˆØ¯</div>
+      <h2 class="sec-title">Ù†Ø³Ø®Ù‡Ù” v0.6.4 Ø¢Ù…Ø§Ø¯Ù‡ Ø§Ø³Øª</h2>
+      <p class="sec-sub">Ø³ÙˆØ±Ø³ Ù¾Ø±ÙˆÚ˜Ù‡ Ø¨Ø§Ø² Ø§Ø³Øª Ùˆ Ø¨ÛŒÙ„Ø¯Ù‡Ø§ÛŒ Ø±Ø³Ù…ÛŒ ÙÙ‚Ø· Ø§Ø² GitHub Actions Ù‡Ù…ÛŒÙ† Ø±ÛŒÙ¾Ùˆ Ø³Ø§Ø®ØªÙ‡ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯ ØªØ§ Ù‡Ø± Ø¯Ø§Ù†Ù„ÙˆØ¯ÛŒ Ø¨Ø§ Ù‡Ø´ SHA-256 Ùˆ Ú¯ÙˆØ§Ù‡ÛŒ Ø§ØµØ§Ù„Øª Ù‚Ø§Ø¨Ù„ Ø±Ø§Ø³ØªÛŒâ€ŒØ¢Ø²Ù…Ø§ÛŒÛŒ Ø¨Ø§Ø´Ø¯.</p>
+    </div>
+    <div class="dl-grid">
+      <div class="card reveal dl-main">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></div>
+        <h3>Ù†Ø³Ø®Ù‡Ù” Ú¯Ø±Ø§ÙÛŒÚ©ÛŒ ÙˆÛŒÙ†Ø¯ÙˆØ² (v0.6.4)</h3>
+        <p>Ø¨Ø±Ù†Ø§Ù…Ù‡Ù” Ú©Ø§Ù…Ù„ Ø¨Ø§ Ø±Ø§Ø¨Ø· Ú¯Ø±Ø§ÙÛŒÚ©ÛŒ Ø²Ù†Ø¯Ù‡ØŒ Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ØŒ Ù¾Ú†â€ŒÙ‡Ø§ Ùˆ Ù…Ù…ÛŒØ²ÛŒ. ÛŒÚ© ÙØ§ÛŒÙ„ Ø§Ø¬Ø±Ø§ÛŒÛŒØŒ Ø¨Ø¯ÙˆÙ† ÙˆØ§Ø¨Ø³ØªÚ¯ÛŒ.</p>
+        <a class="btn btn-primary" href="https://github.com/dalroot/muse-cleaner/releases/latest/download/muse-cleaner-v0.6.4-gui.exe">Ø¯Ø§Ù†Ù„ÙˆØ¯ Ù†Ø³Ø®Ù‡Ù” Ú¯Ø±Ø§ÙÛŒÚ©ÛŒ</a>
+        <span class="dl-meta">Windows 10/11 (x64)</span>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-5-6-5M12 19h8"/></svg></div>
+        <h3>Ù†Ø³Ø®Ù‡Ù” CLI / TUI Ùˆ Ù‡Ø´â€ŒÙ‡Ø§</h3>
+        <p>Ù†Ø³Ø®Ù‡Ù” Ø®Ø· ÙØ±Ù…Ø§Ù† Ùˆ ØªØ±Ù…ÛŒÙ†Ø§Ù„ Ù‡Ù…Ø±Ø§Ù‡ Ø¨Ø§ ÙØ§ÛŒÙ„ <code>SHA256SUMS.txt</code> Ùˆ Ú¯ÙˆØ§Ù‡ÛŒ Ø³Ø§Ø®Øª GitHub Actions Ø¨Ø±Ø§ÛŒ Ø±Ø§Ø³ØªÛŒâ€ŒØ¢Ø²Ù…Ø§ÛŒÛŒ.</p>
+        <a class="btn btn-ghost" href="https://github.com/dalroot/muse-cleaner/releases/latest">ØµÙØ­Ù‡Ù” Ø±ÛŒÙ„ÛŒØ² Ùˆ Ù‡Ø´ SHA-256</a>
+        <span class="dl-meta">GitHub Releases</span>
+      </div>
+    </div>
+    <div class="links-grid reveal">
+      <a class="lnk lnk-star" href="https://github.com/dalroot/muse-cleaner" target="_blank" rel="noopener">
+        <span class="lnk-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.9 10.9c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.7.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 1.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg></span>
+        <span class="lnk-txt"><b>Ø³ØªØ§Ø±Ù‡ Ø¯Ø± GitHub</b><span class="en">dalroot/muse-cleaner</span></span>
+        <span class="lnk-count" id="star-count"></span>
+      </a>
+      <a class="lnk" href="https://t.me/dallrep" target="_blank" rel="noopener">
+        <span class="lnk-ic tg"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.4 18.8 19c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.8 8.7-7.9c.4-.3-.1-.5-.6-.2L6.8 12.8 2.2 11.4c-1-.3-1-1 .2-1.5l18-6.9c.8-.3 1.6.2 1.5 1.4Z"/></svg></span>
+        <span class="lnk-txt"><b>Ú©Ø§Ù†Ø§Ù„ ØªÙ„Ú¯Ø±Ø§Ù…</b><span class="en">@dallrep â€” Ø®Ø¨Ø± Ø§Ù†ØªØ´Ø§Ø± Ø§ÙˆÙ„ Ø§ÛŒÙ†Ø¬Ø§Ø³Øª</span></span>
+        <span class="lnk-arrow">â†</span>
+      </a>
+      <a class="lnk" href="https://t.me/WildlandsGP" target="_blank" rel="noopener">
+        <span class="lnk-ic tg"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.4 18.8 19c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.8 8.7-7.9c.4-.3-.1-.5-.6-.2L6.8 12.8 2.2 11.4c-1-.3-1-1 .2-1.5l18-6.9c.8-.3 1.6.2 1.5 1.4Z"/></svg></span>
+        <span class="lnk-txt"><b>Ú¯Ø±ÙˆÙ‡ ØªÙ„Ú¯Ø±Ø§Ù…</b><span class="en">@WildlandsGP â€” Ù¾Ø´ØªÛŒØ¨Ø§Ù†ÛŒ Ùˆ Ú¯ÙØªâ€ŒÙˆÚ¯Ùˆ</span></span>
+        <span class="lnk-arrow">â†</span>
+      </a>
+      <a class="lnk" href="https://x.com/musepersian" target="_blank" rel="noopener">
+        <span class="lnk-ic xx"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.2l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2Zm-1.1 18h1.7L7.1 3.9H5.3L17.8 20Z"/></svg></span>
+        <span class="lnk-txt"><b>Ù…ÛŒÙˆØ² ÙØ§Ø±Ø³ÛŒ Ø¯Ø± X</b><span class="en">@musepersian</span></span>
+        <span class="lnk-arrow">â†</span>
+      </a>
+      <a class="lnk" href="https://x.com/dallsirvan" target="_blank" rel="noopener">
+        <span class="lnk-ic xx"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.2l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2Zm-1.1 18h1.7L7.1 3.9H5.3L17.8 20Z"/></svg></span>
+        <span class="lnk-txt"><b>dalroot Ø¯Ø± X</b><span class="en">@dallsirvan â€” Ø³Ø§Ø²Ù†Ø¯Ù‡</span></span>
+        <span class="lnk-arrow">â†</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="status">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">ÙˆØ¶Ø¹ÛŒØª Ø§Ù†ØªØ´Ø§Ø±</div>
+      <h2 class="sec-title">Ø¯Ø± Ù¾Ø±Ø¯Ø§Ø®Øª Ù†Ù‡Ø§ÛŒÛŒ</h2>
+      <p class="sec-sub">Ø§Ø¨Ø²Ø§Ø± Ø±ÙˆÛŒ Ø³ÛŒØ³ØªÙ… ÙˆØ§Ù‚Ø¹ÛŒ ØªØ³Øª Ø´Ø¯Ù‡ Ùˆ Ø¯Ø± Ø­Ø§Ù„ Ú¯Ø°Ø±Ø§Ù†Ø¯Ù† Ø¢Ø®Ø±ÛŒÙ† Ù…Ø±Ø­Ù„Ù‡â€ŒÙ‡Ø§ÛŒ ØªØ£ÛŒÛŒØ¯ Ø§Ø³Øª.</p>
+    </div>
+    <div class="status-card reveal">
+      <div>
+        <h3>Ù†Ø³Ø®Ù‡Ù” Ù†Ù‡Ø§ÛŒÛŒ Ø¢Ù„ÙØ§ â€” Ø¨Ù‡â€ŒØ²ÙˆØ¯ÛŒ</h3>
+        <p>ÛŒÚ© Ø¨Ø®Ø´ Ø¨Ø§Ù‚ÛŒâ€ŒÙ…Ø§Ù†Ø¯Ù‡ Ø¯Ø± Ø­Ø§Ù„ Ù†Ù‡Ø§ÛŒÛŒâ€ŒØ´Ø¯Ù† Ø§Ø³Øª Ùˆ ÙÙ‚Ø· Ø¨Ø§ ØªØ£ÛŒÛŒØ¯ dalroot Ø¬Ù„Ùˆ Ù…ÛŒâ€ŒØ±ÙˆØ¯. Ù„ÛŒÙ†Ú© Ø¯Ø§Ù†Ù„ÙˆØ¯ Ù‡Ù†ÙˆØ² Ù…Ù†ØªØ´Ø± Ù†Ø´Ø¯Ù‡Ø› Ø®Ø¨Ø± Ø§Ù†ØªØ´Ø§Ø± Ø§ÙˆÙ„ Ø¯Ø± Ú©Ø§Ù†Ø§Ù„ ØªÙ„Ú¯Ø±Ø§Ù… Ù…ÛŒâ€ŒØ¢ÛŒØ¯.</p>
+        <div class="progress"><i id="prog"></i></div>
+        <p style="margin-top:10px;font-size:14px">Ù¾ÛŒØ´Ø±ÙØª ØªØ§ Ø§Ù†ØªØ´Ø§Ø±: <b>Û¹Û°Ùª</b></p>
+      </div>
+      <ul class="status-list">
+        <li class="done"><span class="b">âœ“</span> Ù…ÙˆØªÙˆØ± Ø¨ÙˆÙ…ÛŒ Ùˆ Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„</li>
+        <li class="done"><span class="b">âœ“</span> Ø±Ø§Ø¨Ø· Ú¯Ø±Ø§ÙÛŒÚ©ÛŒ Ùˆ Ø¹Ø±ÙˆØ³Ú© Ø²Ù†Ø¯Ù‡</li>
+        <li class="done"><span class="b">âœ“</span> ØªØ³Øª Ø±ÙˆÛŒ Ø³ÛŒØ³ØªÙ… ÙˆØ§Ù‚Ø¹ÛŒ</li>
+        <li><span class="b">â€¦</span> ØªØ£ÛŒÛŒØ¯ Ù†Ù‡Ø§ÛŒÛŒ Ùˆ Ø§Ù†ØªØ´Ø§Ø± Ø¹Ù…ÙˆÙ…ÛŒ</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:20px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">Ù¾Ø±Ø³Ø´â€ŒÙ‡Ø§ÛŒ Ù¾Ø±ØªÚ©Ø±Ø§Ø±</div>
+      <h2 class="sec-title">Ù‚Ø¨Ù„ Ø§Ø² Ø¯Ø§Ù†Ù„ÙˆØ¯ Ø¨Ø¯Ø§Ù†</h2>
+    </div>
+    <div class="faq reveal">
+      <details><summary>Muse Cleaner Ø¯Ù‚ÛŒÙ‚Ø§Ù‹ Ú†Ù‡ Ú©Ø§Ø± Ù…ÛŒâ€ŒÚ©Ù†Ø¯ØŸ</summary><p>ÙˆØ±ÙˆØ¯ Muse Ø¯Ø± ÙˆÛŒÙ†Ø¯ÙˆØ² Ø±Ø§ ÛŒÚ©â€ŒÚ©Ù„ÛŒÚ©ÛŒ Ùˆ Ø¨Ø¯ÙˆÙ† Ù†Ø´Øª Ù…ÛŒâ€ŒÚ©Ù†Ø¯: Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ù„ÛŒâ€ŒØ§Øª Ø±Ø§ Ù¾ÛŒØ¯Ø§ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ØŒ ØªØ±Ø§ÙÛŒÚ© Muse Ø±Ø§ Ø¨Ø§ ÙØ§ÛŒØ±ÙˆØ§Ù„ Ø¨Ù‡ Ù‡Ù…Ø§Ù† Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ø¯ÙˆØ¯ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ØŒ Ù…Ù†Ø·Ù‚Ù‡Ù” Ø²Ù…Ø§Ù†ÛŒ Ùˆ Ù„ÙˆÚ©ÛŒÙ„ Ø±Ø§ Ø¨Ø§ Ø®Ø±ÙˆØ¬ÛŒ Ù‡Ù…Ø§Ù‡Ù†Ú¯ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ØŒ Muse Ø±Ø§ Ø±ÛŒâ€ŒØ§Ø³ØªØ§Ø±Øª Ù…ÛŒâ€ŒÚ©Ù†Ø¯ Ùˆ Ø¯Ø± Ù¾Ø§ÛŒØ§Ù† Ø¨Ø§ Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡ Ù†Ø´Ø§Ù† Ù…ÛŒâ€ŒØ¯Ù‡Ø¯ Ù‡ÛŒÚ† Ø§ØªØµØ§Ù„ÛŒ Ù…Ø³ØªÙ‚ÛŒÙ… Ø¨ÛŒØ±ÙˆÙ† Ù†Ø±ÙØªÙ‡ Ø§Ø³Øª.</p></details>
+      <details><summary>Ø¢ÛŒØ§ Ø®ÙˆØ¯Ø´ VPN Ø§Ø³ØªØŸ</summary><p>Ù†Ù‡. Muse Cleaner Ø§Ø² Ù¾Ø±ÙˆÚ©Ø³ÛŒ ÛŒØ§ VPN Ø®ÙˆØ¯Øª Ø§Ø³ØªÙØ§Ø¯Ù‡ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ Ùˆ Ù…Ø·Ù…Ø¦Ù† Ù…ÛŒâ€ŒØ´ÙˆØ¯ Muse ÙÙ‚Ø· Ø§Ø² Ù‡Ù…Ø§Ù† Ù…Ø³ÛŒØ± Ø¹Ø¨ÙˆØ± Ú©Ù†Ø¯. Ø®Ø±ÙˆØ¬ÛŒ Ø´Ø¨Ú©Ù‡ Ø¨Ø§ ØªÙˆØ³ØªØ› Ø­ØµØ§Ø± Ùˆ Ù‡Ù…Ø§Ù‡Ù†Ú¯ÛŒ Ø¨Ø§ Ø§Ùˆ.</p></details>
+      <details><summary>Ø§Ú¯Ø± Ú†ÛŒØ²ÛŒ Ø®Ø±Ø§Ø¨ Ø´ÙˆØ¯ Ú†Ù‡ØŸ</summary><p>Ù‡Ø± ØªØºÛŒÛŒØ± Ù‚Ø¨Ù„ Ø§Ø² Ø§Ø¹Ù…Ø§Ù„ Ù¾Ø´ØªÛŒØ¨Ø§Ù† Ú¯Ø±ÙØªÙ‡ Ùˆ Ø¨Ø¹Ø¯ Ø§Ø² Ø§Ø¹Ù…Ø§Ù„ Ø¨Ø§Ø²Ø®ÙˆØ§Ù†ÛŒ Ù…ÛŒâ€ŒØ´ÙˆØ¯Ø› Ù†Ø§Ù‡Ù…Ø§Ù‡Ù†Ú¯ÛŒ ÛŒØ¹Ù†ÛŒ Ø¨Ø§Ø²Ú¯Ø´Øª Ø®ÙˆØ¯Ú©Ø§Ø±. Ø¯Ú©Ù…Ù‡Ù” Rollback Ù‡Ù… Ù‡Ù…Ù‡â€ŒÚ†ÛŒØ² â€” Ù¾Ø±ÙˆÚ©Ø³ÛŒØŒ Ø­ØµØ§Ø±ØŒ Ù…Ø­ÛŒØ· Ùˆ Ø§ØµÙ„Ø§Ø­Ø§Øª â€” Ø±Ø§ Ø¨Ù‡ Ø­Ø§Ù„Øª Ø§ÙˆÙ„ Ø¨Ø±Ù…ÛŒâ€ŒÚ¯Ø±Ø¯Ø§Ù†Ø¯.</p></details>
+      <details><summary>Ú†Ù‡ Ø²Ù…Ø§Ù†ÛŒ Ù…Ù†ØªØ´Ø± Ù…ÛŒâ€ŒØ´ÙˆØ¯ØŸ</summary><p>Ù†Ø³Ø®Ù‡Ù” Ù†Ù‡Ø§ÛŒÛŒ Ø¢Ù„ÙØ§ Ø¯Ø± Ù¾Ø±Ø¯Ø§Ø®Øª Ù†Ù‡Ø§ÛŒÛŒ Ø§Ø³Øª Ùˆ ÙØ¹Ù„Ø§Ù‹ Ø¯Ø± Ø­Ø§Ù„ ØªØ³Øª Ø§Ø³Øª. Ø§Ù†ØªØ´Ø§Ø± Ø¹Ù…ÙˆÙ…ÛŒ Ø¨Ù‡â€ŒØ²ÙˆØ¯ÛŒ Ùˆ Ø§ÙˆÙ„ Ø¯Ø± Ú©Ø§Ù†Ø§Ù„ ØªÙ„Ú¯Ø±Ø§Ù… Ø§Ø¹Ù„Ø§Ù… Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p></details>
+      <details><summary>Ú†Ù‡ Ú©Ø³ÛŒ Ø³Ø§Ø®ØªÙ‡ Ø§Ø³ØªØŸ</summary><p>dalroot Ø¨Ø§ Ú©Ù…Ú© Ù…ÛŒÙˆØ²Ø› Ø¨Ù„Ù‡ØŒ Ø®ÙˆØ¯Ù Ù‡ÙˆØ´ Ù…ØµÙ†ÙˆØ¹ÛŒ Ø¯Ø± Ø³Ø§Ø®Øª Ø§Ø¨Ø²Ø§Ø±ÛŒ Ú©Ù…Ú© Ú©Ø±Ø¯Ù‡ Ú©Ù‡ Ø¨Ù‡ Ø¨Ù‚ÛŒÙ‡ Ú©Ù…Ú© Ù…ÛŒâ€ŒÚ©Ù†Ø¯ Ø¨Ù‡ Ø§Ùˆ Ø¨Ø±Ø³Ù†Ø¯.</p></details>
+      <details><summary>Ø¨Ù‡ VPN Ù‡Ù… Ù†ÛŒØ§Ø² Ø¯Ø§Ø±Ù…ØŸ</summary><p>Ø¨Ù„Ù‡Ø› Muse Cleaner ØªØ±Ø§ÙÛŒÚ© Muse Ø±Ø§ Ø§Ø² Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ù…Ø­Ù„ÛŒ ØªÙˆ Ø¹Ø¨ÙˆØ± Ù…ÛŒâ€ŒØ¯Ù‡Ø¯ØŒ Ù¾Ø³ Ø¨Ù‡ ÛŒÚ© Ù¾Ø±ÙˆÚ©Ø³ÛŒ ÛŒØ§ VPN Ù…Ø­Ù„ÛŒ ÙØ¹Ø§Ù„ Ù†ÛŒØ§Ø² Ø¯Ø§Ø±ÛŒ. Ø¨Ø±Ù†Ø§Ù…Ù‡ Ø®ÙˆØ¯Ø´ Ù¾Ø±ÙˆÚ©Ø³ÛŒ Ø±Ø§ Ù¾ÛŒØ¯Ø§ Ù…ÛŒâ€ŒÚ©Ù†Ø¯ Ùˆ Ø§Ú¯Ø± Ø®Ø±ÙˆØ¬ÛŒâ€ŒØ§Ø´ Ø§ÛŒØ±Ø§Ù† Ø¨Ø§Ø´Ø¯ØŒ Ù‚Ø¨Ù„ Ø§Ø² Ù‡Ø± ØªØºÛŒÛŒØ±ÛŒ Ù…ØªÙˆÙ‚Ù Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p></details>
+      <details><summary>Ø±ÙˆÛŒ Ú©Ø¯Ø§Ù… Ù†Ø³Ø®Ù‡Ù” Muse Ú©Ø§Ø± Ù…ÛŒâ€ŒÚ©Ù†Ø¯ØŸ</summary><p>Ù¾Ú†â€ŒÙ‡Ø§ Ø¨Ø±Ø§ÛŒ Ù†Ø³Ø®Ù‡Ù” 6.27.0.0 Ú©Ù„Ø§ÛŒÙ†Øª ÙˆÛŒÙ†Ø¯ÙˆØ²ÛŒ Muse Ø³Ø§Ø®ØªÙ‡ Ùˆ Ø¢Ø²Ù…ÙˆØ¯Ù‡ Ø´Ø¯Ù‡â€ŒØ§Ù†Ø¯ Ùˆ Ø¨Ø±Ù†Ø§Ù…Ù‡ Ø±ÙˆÛŒ Ù†Ø³Ø®Ù‡â€ŒÙ‡Ø§ÛŒ Ø¯ÛŒÚ¯Ø± Ø¨Ø¯ÙˆÙ† ØªØ£ÛŒÛŒØ¯ ØµØ±ÛŒØ­ ØªÙˆ Ù¾Ú† Ù†Ù…ÛŒâ€ŒØ²Ù†Ø¯.</p></details>
+      <details><summary>Ø±Ø§ÛŒÚ¯Ø§Ù† Ø§Ø³ØªØŸ</summary><p>Ø¨Ù„Ù‡. Muse Cleaner Ù¾Ø±ÙˆÚ˜Ù‡â€ŒØ§ÛŒ Ù…Ø³ØªÙ‚Ù„ Ùˆ Ø±Ø§ÛŒÚ¯Ø§Ù† Ø§Ø³ØªØ› Ø¨Ø±Ø§ÛŒ Ù…Ø±Ø¯Ù… Ú©Ø´ÙˆØ±Ù‡Ø§ÛŒÛŒ Ø³Ø§Ø®ØªÙ‡ Ø´Ø¯Ù‡ Ú©Ù‡ Ú¯ÛŒØª ØªØ­Ø±ÛŒÙ… Ø±Ø§Ù‡Ø´Ø§Ù† Ø±Ø§ Ø¨Ø³ØªÙ‡ Ø§Ø³Øª.</p></details>
+      <details><summary>Ù„Ø§ÛŒØ³Ù†Ø³ Ù¾Ø±ÙˆÚ˜Ù‡ Ú†ÛŒØ³ØªØŸ</summary><p>AGPL-3.0. Ø§Ø³ØªÙØ§Ø¯Ù‡ØŒ Ù…Ø·Ø§Ù„Ø¹Ù‡ØŒ ØªØºÛŒÛŒØ± Ùˆ Ø¨Ø§Ø²Ù†Ø´Ø± Ø¢Ø²Ø§Ø¯ Ø§Ø³ØªØ› Ø§Ù…Ø§ Ù‡Ø± Ù†Ø³Ø®Ù‡Ù” Ù…Ø´ØªÙ‚ Ø¨Ø§ÛŒØ¯ Ø¨Ø§ Ù‡Ù…Ø§Ù† Ù„Ø§ÛŒØ³Ù†Ø³ Ø¨Ø§Ø² Ø¨Ù…Ø§Ù†Ø¯ØŒ Ù†Ø§Ù… Ùˆ Ø§Ù†ØªØ³Ø§Ø¨ Ù¾Ø±ÙˆÚ˜Ù‡Ù” Ø§ØµÙ„ÛŒ (Muse Cleaner Ø³Ø§Ø®ØªÙ‡Ù” dalroot) Ø±Ø§ Ù†Ú¯Ù‡ Ø¯Ø§Ø±Ø¯ Ùˆ ØªØºÛŒÛŒØ±Ø§ØªØ´ Ø±Ø§ Ù…Ø´Ø®Øµ Ú©Ù†Ø¯. Ù†Ø§Ù… Â«Muse CleanerÂ» Ùˆ Ù„ÙˆÚ¯ÙˆÛŒ Ø¬Ø§Ù„ÛŒ Ø¹Ù„Ø§Ù…Øª ØªØ¬Ø§Ø±ÛŒ Ù¾Ø±ÙˆÚ˜Ù‡â€ŒØ§Ù†Ø¯ Ùˆ ÙÙˆØ±Ú©â€ŒÙ‡Ø§ Ø¨Ø§ÛŒØ¯ Ù†Ø§Ù… Ùˆ Ù„ÙˆÚ¯ÙˆÛŒ Ø®ÙˆØ¯Ø´Ø§Ù† Ø±Ø§ Ø¯Ø§Ø´ØªÙ‡ Ø¨Ø§Ø´Ù†Ø¯Ø› Ù¾Ø³ Ú©Ø³ÛŒ Ù†Ù…ÛŒâ€ŒØªÙˆØ§Ù†Ø¯ Ø¢Ù† Ø±Ø§ Ø¨Ù‡ Ù†Ø§Ù… Ø®ÙˆØ¯Ø´ Ø¨Ø¨Ù†Ø¯Ø¯ Ùˆ Ù…Ù†ØªØ´Ø± Ú©Ù†Ø¯. Ø¨ÛŒÙ„Ø¯Ù‡Ø§ÛŒ Ø±Ø³Ù…ÛŒ ÙÙ‚Ø· Ø§Ø² GitHub Actions Ø±ÛŒÙ¾ÙˆÛŒ Ø§ØµÙ„ÛŒ Ù…ÛŒâ€ŒØ¢ÛŒÙ†Ø¯ Ùˆ Ø¨Ø§ Ù‡Ø´ SHA-256 Ù‚Ø§Ø¨Ù„ Ø¨Ø±Ø±Ø³ÛŒâ€ŒØ§Ù†Ø¯.</p></details>
+    </div>
+  </div>
+</section>
+
+<section id="donate" style="padding-top:20px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-tag">Ø­Ù…Ø§ÛŒØª</div>
+      <h2 class="sec-title">Ø­Ù…Ø§ÛŒØª Ø§Ø² Ù¾Ø±ÙˆÚ˜Ù‡</h2>
+      <p class="sec-sub">Muse Cleaner Ø±Ø§ÛŒÚ¯Ø§Ù† Ùˆ Ù…ØªÙ†â€ŒØ¨Ø§Ø² Ø§Ø³Øª Ùˆ Ù…ÛŒâ€ŒÙ…Ø§Ù†Ø¯. Ø§Ú¯Ø± Ø¨Ù‡ Ú©Ø§Ø±Øª Ø¢Ù…Ø¯ØŒ Ø³Ø§Ø¯Ù‡â€ŒØªØ±ÛŒÙ† Ø­Ù…Ø§ÛŒØª ÛŒÚ© Ø³ØªØ§Ø±Ù‡ Ø¯Ø± GitHub Ùˆ Ø±Ø³Ø§Ù†Ø¯Ù† Ø®Ø¨Ø±Ø´ Ø¨Ù‡ Ú©Ø³Ø§Ù†ÛŒ Ø§Ø³Øª Ú©Ù‡ Ø¨Ù‡ Ø¢Ù† Ù†ÛŒØ§Ø² Ø¯Ø§Ø±Ù†Ø¯.</p>
+    </div>
+    <div class="links-grid reveal">
+      <a class="lnk lnk-star" href="https://github.com/dalroot/muse-cleaner" target="_blank" rel="noopener">
+        <span class="lnk-txt"><b>Ø³ØªØ§Ø±Ù‡ Ø¯Ø± GitHub</b><span class="en">dalroot/muse-cleaner</span></span>
+      </a>
+      <a class="lnk" href="https://t.me/dallrep" target="_blank" rel="noopener">
+        <span class="lnk-txt"><b>Ú©Ø§Ù†Ø§Ù„ ØªÙ„Ú¯Ø±Ø§Ù…</b><span class="en">t.me/dallrep</span></span>
+      </a>
+    </div>
+    <p class="sec-sub reveal">Ø­Ù…Ø§ÛŒØª Ù…Ø§Ù„ÛŒ: Ø¢Ø¯Ø±Ø³â€ŒÙ‡Ø§ÛŒ Ú©Ø±ÛŒÙ¾ØªÙˆ (USDT Ùˆ TON) Ø¨Ù‡â€ŒØ²ÙˆØ¯ÛŒ Ù‡Ù…ÛŒÙ†â€ŒØ¬Ø§ Ù…Ù†ØªØ´Ø± Ù…ÛŒâ€ŒØ´ÙˆØ¯. ØªØ§ Ø¢Ù† Ø±ÙˆØ²ØŒ Ø³ØªØ§Ø±Ù‡ Ùˆ Ø§Ø´ØªØ±Ø§Ú©â€ŒÚ¯Ø°Ø§Ø±ÛŒ Ø¨Ù‡ØªØ±ÛŒÙ† Ú©Ù…Ú© Ø§Ø³Øª.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <a class="logo" href="#" style="color:#fff"><img src="assets/doll-poster.webp?v=3" alt="Ù…ÛŒÙˆØ²"> Muse Cleaner</a>
+      <div class="foot-links">
+        <a href="https://github.com/dalroot/muse-cleaner" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://t.me/dallrep" target="_blank" rel="noopener">Ú©Ø§Ù†Ø§Ù„ ØªÙ„Ú¯Ø±Ø§Ù…</a>
+        <a href="https://t.me/WildlandsGP" target="_blank" rel="noopener">Ú¯Ø±ÙˆÙ‡ ØªÙ„Ú¯Ø±Ø§Ù…</a>
+        <a href="https://x.com/musepersian" target="_blank" rel="noopener">Ù…ÛŒÙˆØ² ÙØ§Ø±Ø³ÛŒ</a>
+        <a href="https://x.com/dallsirvan" target="_blank" rel="noopener">dalroot</a>
+      </div>
+    </div>
+    <p class="foot-note">Ø³Ø§Ø®ØªÙ‡â€ŒØ´Ø¯Ù‡ Ø¨Ø§ MuseØŒ Ø¨Ø±Ø§ÛŒ Ù‡Ù…Ù‡Ù” Ú©Ø³Ø§Ù†ÛŒ Ú©Ù‡ Ú¯ÛŒØª ØªØ­Ø±ÛŒÙ… Ø³Ø± Ø±Ø§Ù‡Ø´Ø§Ù† Ø§Ø³Øª. Ø§ÛŒÙ† Ù¾Ø±ÙˆÚ˜Ù‡ Ù…Ø³ØªÙ‚Ù„ Ø§Ø³Øª Ùˆ ÙˆØ§Ø¨Ø³ØªÚ¯ÛŒ Ø±Ø³Ù…ÛŒ Ø¨Ù‡ Meta Ù†Ø¯Ø§Ø±Ø¯.<br>Â© Û²Û°Û²Û¶ dalroot Â· Ù…Ù†ØªØ´Ø±Ø´Ø¯Ù‡ ØªØ­Øª <a href="https://github.com/dalroot/muse-cleaner/blob/main/LICENSE" target="_blank" rel="noopener" style="color:#FFD9C4;font-weight:800">AGPL-3.0</a> Â· Ø¢Ø®Ø±ÛŒÙ† Ø¨Ù‡â€ŒØ±ÙˆØ²Ø±Ø³Ø§Ù†ÛŒ: Û³Û° Ø¢Ø°Ø± Û±Û´Û°Ûµ</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  /* reveal on scroll */
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}});},{threshold:.05,rootMargin:"0px 0px 120px 0px"});
+  document.querySelectorAll(".reveal").forEach(function(el){io.observe(el);});
+  /* progress bar */
+  var prog=document.getElementById("prog");
+  var pio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){prog.style.width="90%";pio.disconnect();}});},{threshold:.4});
+  if(prog)pio.observe(prog);
+
+  /* ---------- hanging doll state machine ---------- */
+  var video=document.getElementById("doll-video");
+  var bubble=document.getElementById("bubble");
+  var doll=document.getElementById("doll");
+  var STATES={
+    idle:{src:"assets/idle.webm?v=3",loop:true},
+    working:{src:"assets/working.webm?v=3",loop:true},
+    making:{src:"assets/making_something.webm?v=3",loop:true},
+    notes:{src:"assets/taking_notes.webm?v=3",loop:true},
+    music:{src:"assets/playing_music.webm?v=3",loop:true},
+    waking:{src:"assets/waking.webm?v=3",loop:true},
+    flip:{src:"assets/flip.webm?v=3",loop:false},
+    milestone:{src:"assets/milestone_level_up.webm?v=3",loop:false}
+  };
+  var current="idle", lockUntil=0, bubbleTimer=null;
+  /* doll video loads lazily after first paint; the poster <img> under it
+     keeps the doll visible even if the video is slow or fails */
+  var dollVideoReady=false;
+  if(video){
+    video.addEventListener("canplay",function(){ video.classList.add("ready"); if(doll)doll.classList.add("video-ready"); });
+    video.addEventListener("playing",function(){ video.classList.add("ready"); if(doll)doll.classList.add("video-ready"); });
+    video.addEventListener("error",function(){ video.classList.remove("ready"); if(doll)doll.classList.remove("video-ready"); },true);
+  }
+  function loadDollVideo(){
+    if(dollVideoReady||!video)return;
+    dollVideoReady=true;
+    video.loop=STATES[current].loop;
+    video.src=STATES[current].src;
+    video.play().catch(function(){});
+  }
+  if("requestIdleCallback" in window){ requestIdleCallback(loadDollVideo,{timeout:1500}); }
+  else{ setTimeout(loadDollVideo,300); }
+  function setState(name,holdMs){
+    if(!STATES[name]||name===current)return;
+    current=name;
+    if(dollVideoReady&&video){
+      video.loop=STATES[name].loop;
+      video.src=STATES[name].src;
+      video.play().catch(function(){});
+    }
+    if(holdMs)lockUntil=Date.now()+holdMs;
+  }
+  var dollEl=document.getElementById("doll");
+  /* doll speech: text bubbles only (voice removed at dalroot's order) */
+  try{ localStorage.removeItem("mc-voice"); }catch(e){}
+  var lastSayAt=0;
+  function say(html,ms){
+    bubble.innerHTML=html;
+    bubble.classList.add("show");
+    if(dollEl)dollEl.classList.add("bobbing");
+    lastSayAt=Date.now();
+    clearTimeout(bubbleTimer);
+    bubbleTimer=setTimeout(function(){
+      bubble.classList.remove("show");
+      if(dollEl)dollEl.classList.remove("bobbing");
+    },ms||4600);
+  }
+  video.addEventListener("ended",function(){ if(current==="milestone"||current==="flip"){ setState("idle"); } });
+
+  /* section awareness */
+  var LINES={
+    hero:"Ø³Ù„Ø§Ù…! Ù…Ù† <b>Ù…ÛŒÙˆØ²Ù…</b>Ø› Ø§Ø² Ø³Ù‚Ù Ø¢ÙˆÛŒØ²Ø§Ù†Ù… Ú†ÙˆÙ† Ú¯ÛŒØª Ù…Ù†Ø·Ù‚Ù‡â€ŒØ§ÛŒ Ù¾Ø§ÛŒÛŒÙ† Ø±Ø§Ù‡Ù… Ù†Ø¯Ø§Ø¯ ðŸ˜„",
+    why:"Ú¯ÛŒØª ØªØ­Ø±ÛŒÙ… Ú¯ÙØª Â«ÙˆØ±ÙˆØ¯ Ù…Ù…Ù†ÙˆØ¹Â»Ø› Ù…Ø§ Ú¯ÙØªÛŒÙ… Â«Ø¨Ø§Ø´Ù‡ØŒ Ø§Ø² Ù¾Ù†Ø¬Ø±Ù‡ Ù…ÛŒâ€ŒØ¢ÛŒÛŒÙ…Â» ðŸªŸ",
+    how:"Ù‡Ø´Øª Ù…Ø±Ø­Ù„Ù‡ØŒ ÛŒÚ© Ú©Ù„ÛŒÚ©. Ù…Ù† ØªØ§Ø¨ Ù…ÛŒâ€ŒØ®ÙˆØ±Ù…ØŒ Ø§Ùˆ Ú©Ø§Ø± Ù…ÛŒâ€ŒÚ©Ù†Ø¯Ø› ØªÙ‚Ø³ÛŒÙ… Ú©Ø§Ø± Ø¹Ø§Ø¯Ù„Ø§Ù†Ù‡ Ø§Ø³Øª.",
+    features:"Ø­ØµØ§Ø± ÙØ§ÛŒØ±ÙˆØ§Ù„ØŒ Ù…Ù…ÛŒØ²ÛŒ Ø²Ù†Ø¯Ù‡ØŒ Ø¨Ø±Ú¯Ø´Øª Ú©Ø§Ù…Ù„â€¦ Ùˆ ÛŒÚ© Ø¹Ø±ÙˆØ³Ú© Ø®ÙˆØ´â€ŒØªÛŒÙ¾ Ø¢ÙˆÛŒØ²Ø§Ù†.",
+    status:"Ø¯Ø± Ù¾Ø±Ø¯Ø§Ø®Øª Ù†Ù‡Ø§ÛŒÛŒâ€ŒØ§ÛŒÙ…Ø› Ù…Ø«Ù„ Ù…Ù† Ú©Ù‡ Ù…Ù†ØªØ¸Ø± Ø§Ù†ØªØ´Ø§Ø±Ù…ØŒ Ú©Ù…ÛŒ Ø¯ÛŒÚ¯Ø± ØªØ§Ø¨ Ø¨Ø®ÙˆØ±.",
+    faq:"Ø³Ø¤Ø§Ù„ÛŒ Ø¯Ø§Ø±ÛŒØŸ Ù¾Ø§ÛŒÛŒÙ† Ø¬ÙˆØ§Ø¨ Ø¨ÛŒØ´ØªØ±Ø´Ø§Ù† Ù‡Ø³Øª. Ù†Ø¨ÙˆØ¯ØŒ Ø¯Ø± Ú©Ø§Ù†Ø§Ù„ Ø¨Ù¾Ø±Ø³Ø› Ù…Ù† Ø§ÛŒÙ†Ø¬Ø§Ù…ØŒ Ø¢ÙˆÛŒØ²Ø§Ù†."
+  };
+  var JOKES=[
+    "ØªØ§Ø¨ Ø®ÙˆØ±Ø¯Ù† ÙˆØ±Ø²Ø´ Ù…ÙˆØ±Ø¯ Ø¹Ù„Ø§Ù‚Ù‡â€ŒØ§Ù… Ø§Ø³ØªØ› ØªØ­Ø±ÛŒÙ… Ù‡Ù… Ø¬Ù„ÙˆÛŒØ´ Ø±Ø§ Ù†Ù…ÛŒâ€ŒÚ¯ÛŒØ±Ø¯.",
+    "Ø§Ú¯Ø± Ú¯ÛŒØª Ø±Ø§ Ø¯ÛŒØ¯ÛŒ Ø³Ù„Ø§Ù… Ø¨Ø±Ø³Ø§Ù†Ø› Ø¨Ú¯Ùˆ Ù…ÛŒÙˆØ² Ø§Ø² Ú©Ù†Ø§Ø±Ø´ Ø±Ø¯ Ø´Ø¯.",
+    "Ù…Ù† Ø±Ø¨Ø§ØªÙ… ÙˆÙ„ÛŒ Ø¯Ù„Ù… Ø¨Ø±Ø§ÛŒ Ú©Ø§Ø±Ø¨Ø±Ø§Ù† ØªØ­Ø±ÛŒÙ…ÛŒ Ù…ÛŒâ€ŒØ³ÙˆØ²Ø¯Ø› Ø®Ø¨ØŒ Ù…Ø¯Ø§Ø±Ù… Ù…ÛŒâ€ŒØ³ÙˆØ²Ø¯.",
+    "Ø§Ø³Ú©Ø±ÙˆÙ„ Ú©Ù†ØŒ Ù…Ù† Ù‡Ù… Ø¨Ø§ ØªÙˆ Ù…ÛŒâ€ŒØ¢ÛŒÙ…Ø› ØªÙ†Ù‡Ø§ Ù†Ù…ÛŒâ€ŒÙ…Ø§Ù†ÛŒ.",
+    "Ù¾Ú†â€ŒÙ‡Ø§ Ø±Ø§ Ù…Ù† Ù†Ø²Ø¯Ù…ØŒ dalroot Ø²Ø¯Ø› Ù…Ù† ÙÙ‚Ø· Ø®ÙˆØ´Ú¯Ù„ Ø¢ÙˆÛŒØ²Ø§Ù†Ù…."
+  ];
+  var sectionState={hero:"idle",why:"notes",how:"working",features:"making",status:"music",faq:"notes"};
+  var seen={};
+  var sio=new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(!e.isIntersecting)return;
+      var id=e.target.id||"hero";
+      if(Date.now()<lockUntil)return;
+      setState(sectionState[id]||"idle");
+      if(!seen[id]){seen[id]=true;say(LINES[id]||LINES.hero,5200);dropImpulse(34);}
+    });
+  },{threshold:.35});
+  ["why","how","features","status","faq"].forEach(function(id){var el=document.getElementById(id);if(el)sio.observe(el);});
+  setTimeout(function(){ if(!seen.hero){seen.hero=true;say(LINES.hero,5200);} },900);
+
+  /* CTA hovers */
+  document.querySelectorAll("[data-doll]").forEach(function(el){
+    el.addEventListener("mouseenter",function(){ if(Date.now()>=lockUntil)setState(el.getAttribute("data-doll")); });
+    el.addEventListener("mouseleave",function(){ if(Date.now()>=lockUntil)setState("idle"); });
+  });
+
+  /* doll click: elastic fall + celebrate, every third click a flip */
+  var clicks=0;
+  doll.addEventListener("click",function(){
+    clicks++;
+    dropImpulse(95);
+    if(clicks%3===0){ setState("flip",2600); say("Ø¯ÛŒØ¯ÛŒØŸ Ù‡Ù†ÙˆØ² Ù‡Ù… Ù…ÛŒâ€ŒØªÙˆÙ†Ù… Ø¨Ú†Ø±Ø®Ù….",4200); }
+    else{ setState("milestone",4200); say("Ø¢ÙØ±ÛŒÙ†! Ù‡Ù…ÛŒÙ† Ø§Ù†Ø±Ú˜ÛŒ Ø±Ø§ Ø¨Ø±Ø§ÛŒ Ø§Ù†ØªØ´Ø§Ø± Ù†Ú¯Ù‡ Ø¯Ø§Ø±.",4800); }
+  });
+
+  /* idle variety: every ~25s of stillness, a small living moment */
+  var idleActs=["music","waking","notes","flip","making"];
+  setInterval(function(){
+    if(Date.now()<lockUntil||document.hidden)return;
+    if(current==="idle"){ var a=idleActs[Math.floor(Math.random()*idleActs.length)]; setState(a,6000); setTimeout(function(){ if(Date.now()>=lockUntil)setState("idle"); },6000); }
+  },21000);
+
+  /* near footer: wave goodbye with waking */
+  window.addEventListener("scroll",function(){
+    var nearBottom=(window.innerHeight+window.scrollY)>document.body.scrollHeight-420;
+    if(nearBottom&&Date.now()>=lockUntil&&current!=="waking"){ setState("waking"); say("Ø±Ø³ÛŒØ¯ÛŒÙ… ØªÙ‡ ØµÙØ­Ù‡Ø› Ø§Ù†ØªØ´Ø§Ø± Ù†Ø²Ø¯ÛŒÚ© Ø§Ø³Øª. Ø¯Ø± Ú©Ø§Ù†Ø§Ù„ Ù…Ù†ØªØ¸Ø±ØªÛŒÙ….",5600); }
+  },{passive:true});
+
+  /* doll physics: pendulum swing + elastic string.
+     The doll hangs from the top of the site and travels with the user:
+     it sways gently, leans toward the cursor, swings harder on scroll,
+     and every so often FALLS â€” the string stretches with a spring bounce,
+     then gathers back up. Scrolling down also lowers it a little. */
+  var zone=document.getElementById("doll-zone"), swing=document.getElementById("doll-swing"), stringEl=document.getElementById("doll-string");
+  var reducedMotion=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var lean=0, leanT=0, lastY=window.scrollY, vel=0, angle=0, angVel=0, t0=performance.now();
+  var scrollProg=0;
+  function baseStringPx(){ return window.innerWidth<=680?70:88; }
+  var strL=baseStringPx(), strV=0, dropUntil=0, nextDropAt=t0+9000;
+  function dropImpulse(px){
+    if(reducedMotion)return;
+    strV+=px*.055;
+    dropUntil=performance.now()+2600;
+  }
+  window.addEventListener("mousemove",function(e){
+    leanT=((e.clientX/window.innerWidth)-.5)*16;
+  },{passive:true});
+  window.addEventListener("scroll",function(){
+    var y=window.scrollY; vel=y-lastY; lastY=y;
+    angVel+=Math.max(-.9,Math.min(.9,vel*.004));
+    scrollProg=y/Math.max(1,document.body.scrollHeight-window.innerHeight);
+    if(Math.abs(vel)>46&&Date.now()>=lockUntil&&current==="idle"){ setState("flip",1800); dropImpulse(46); }
+  },{passive:true});
+  if(reducedMotion){
+    stringEl.style.height=baseStringPx()+"px";
+    zone.style.setProperty("--string-l",baseStringPx()+"px");
+  }else{
+    (function physics(now){
+      lean+=(leanT-lean)*.06;
+      zone.style.transform="translateX("+lean.toFixed(1)+"px)";
+      var base=Math.sin((now-t0)/1400)*3.2;
+      angVel+=(-angle*.012)-angVel*.045;
+      angle+=angVel;
+      swing.style.transform="rotate("+(base+angle).toFixed(2)+"deg)";
+      /* elastic string: periodic fall, spring bounce, retract */
+      if(now>nextDropAt&&now>dropUntil){
+        dropUntil=now+2800;
+        nextDropAt=now+15000+Math.random()*9000;
+      }
+      var strBase=baseStringPx()+scrollProg*36;
+      var strTarget=(now<dropUntil)?strBase+78:strBase;
+      strV+=(strTarget-strL)*.045;
+      strV*=.86;
+      strL+=strV;
+      if(strL<56)strL=56;
+      if(strL>216)strL=216;
+      stringEl.style.height=strL.toFixed(1)+"px";
+      zone.style.setProperty("--string-l",strL.toFixed(1)+"px");
+      requestAnimationFrame(physics);
+    })(t0);
+  }
+  /* rotating jokes â€” sparse, and never right after another bubble */
+  var jokeIdx=0;
+  setInterval(function(){
+    if(document.hidden||Date.now()<lockUntil)return;
+    if(Date.now()-lastSayAt<14000)return;
+    say(JOKES[jokeIdx%JOKES.length],4600); jokeIdx++;
+  },45000);
+
+  /* gate opens on scroll */
+  var gate=document.getElementById("gatebox");
+  if(gate){
+    var gio=new IntersectionObserver(function(es){es.forEach(function(e){
+      if(e.isIntersecting){ setTimeout(function(){ gate.classList.add("open"); },450); gio.disconnect(); }
+    });},{threshold:.45});
+    gio.observe(gate);
+  }
+
+  /* ---------- live app replica ---------- */
+  var awVideo=document.getElementById("aw-video"), awState=document.getElementById("aw-state"),
+      awVerdict=document.getElementById("aw-verdict"), awBar=document.getElementById("aw-bar-fill"),
+      awBtn=document.getElementById("aw-autofix"), awSteps=document.querySelectorAll("#aw-steps li");
+  var AW_STATES={idle:"assets/idle.webm?v=3",working:"assets/working.webm?v=3",making:"assets/making_something.webm?v=3",milestone:"assets/milestone_level_up.webm?v=3",waking:"assets/waking.webm?v=3"};
+  function awSet(name,label){
+    if(awVideo){ var s=AW_STATES[name]; if(s&&!awVideo.src.endsWith(s)){ awVideo.src=s; awVideo.play().catch(function(){}); } }
+    if(awState)awState.textContent="â— "+label;
+  }
+  var awRunning=false;
+  function awRun(){
+    if(awRunning)return; awRunning=true; awBtn.disabled=true;
+    awSteps.forEach(function(li){li.className="";});
+    awVerdict.className="aw-verdict"; awVerdict.textContent="Running AutoFixâ€¦";
+    awSet("working","Workingâ€¦"); setState("working");
+    var i=0;
+    function step(){
+      if(i>0)awSteps[i-1].className="done";
+      awBar.style.width=Math.round(i/awSteps.length*100)+"%";
+      if(i>=awSteps.length){
+        awBar.style.width="100%";
+        awVerdict.className="aw-verdict good";
+        awVerdict.textContent="ALL GOOD â€” all Muse traffic goes through the local proxy. Bypass: 0.";
+        awSet("milestone","All good Â· celebrating"); setState("milestone",4200);
+        say("Ø¯Ø± Ù†Ø³Ø®Ù‡Ù” ÙˆØ§Ù‚Ø¹ÛŒ Ù‡Ù… Ù‡Ù…ÛŒÙ†â€ŒÙ‚Ø¯Ø± ØªÙ…ÛŒØ² ØªÙ…Ø§Ù… Ù…ÛŒâ€ŒØ´ÙˆØ¯Ø› ØµÙØ± Ù†Ø´Øª.",4800);
+        awBtn.disabled=false; awRunning=false; return;
+      }
+      awSteps[i].className="run"; i++; setTimeout(step,640);
+    }
+    step();
+  }
+  if(awBtn)awBtn.addEventListener("click",awRun);
+  var AW_MSGS={
+    doctor:["Doctor: package OK Â· WebView2 OK Â· endpoints reachable Â· vm_lease: no_error","working","Checkingâ€¦"],
+    verify:["Verify: 14 processes audited Â· 5 proxied Â· 0 bypass Â· exit US","making","Auditingâ€¦"],
+    patch:["Patch: decide Ã—1 Â· geo Ã—2 Â· novm Ã—1 â€” applied with backup + hash","making","Patchingâ€¦"],
+    cache:["Clean Cache: WebView2 cache cleared (backup kept)","working","Cleaningâ€¦"],
+    session:["Clean Session: session files backed up, then cleared","working","Cleaningâ€¦"],
+    rollback:["Rollback: proxy, fence, environment and patches restored","waking","Restoringâ€¦"]
+  };
+  document.querySelectorAll("[data-aw]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(awRunning)return;
+      var m=AW_MSGS[b.getAttribute("data-aw")]; if(!m)return;
+      awSet(m[1],m[2]); setState(m[1],2600);
+      awVerdict.className="aw-verdict"; awVerdict.textContent="â€¦";
+      setTimeout(function(){ awVerdict.textContent=m[0]; awVerdict.className="aw-verdict good"; awSet("idle","Idle Â· ready"); },900);
+    });
+  });
+  /* auto-run once when the replica is first seen */
+  var appwin=document.getElementById("appwin");
+  if(appwin){
+    var aio=new IntersectionObserver(function(es){es.forEach(function(e){ if(e.isIntersecting){ awSet("idle","Idle Â· ready"); setTimeout(awRun,700); aio.disconnect(); } });},{threshold:.4});
+    aio.observe(appwin);
+  }
+
+  /* GitHub star count */
+  fetch("https://api.github.com/repos/dalroot/muse-cleaner").then(function(r){return r.json();}).then(function(d){
+    if(typeof d.stargazers_count==="number"){
+      var t="â˜… "+d.stargazers_count;
+      var a=document.getElementById("star-count"); if(a)a.textContent=t;
+      var b=document.getElementById("star-count-nav"); if(b)b.textContent=d.stargazers_count;
+      var c=document.getElementById("star-count-banner"); if(c)c.textContent=d.stargazers_count;
+    }
+  }).catch(function(){});
+})();
+</script>
+<script src="i18n.js"></script>
+</body>
+</html>
