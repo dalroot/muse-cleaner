@@ -106,6 +106,7 @@ const (
 	sfAlignFar            = 2
 	sfNoWrap              = 0x1000
 	sfNoClip              = 0x4000
+	sfDirectionRTL        = 0x0001
 	gradModeHorizontal    = 0
 	gradModeVertical      = 1
 	gradModeForwardDiag   = 2
@@ -382,6 +383,14 @@ type guiState struct {
 	memW, memH  int32
 	fonts       map[string]uintptr
 	fontFamily  uintptr
+	faFamily    uintptr
+	// faFamilyOwned is true when faFamily came from
+	// GdipCreateFontFamilyFromName (Tahoma fallback) and must be deleted
+	// directly; a private-collection family dies with its collection.
+	faFamilyOwned  bool
+	fontCollection uintptr
+	langHover      bool
+	langPressed    bool
 }
 
 var gui guiState
@@ -457,7 +466,7 @@ func refreshStatusAsync() {
 		runtime.LockOSThread()
 		done := win32.InitCOMApartment()
 		defer done()
-		sd := statusData{proxyText: "not found", fwText: "Force OFF", exitText: "exit pending", ready: true}
+		sd := statusData{proxyText: S().ProxyNotFound, fwText: S().FwOff, exitText: S().ExitPending, ready: true}
 		proxyURL := ""
 		if detected := proxy.DetectLocalProxies(250 * time.Millisecond); len(detected) > 0 {
 			proxyURL = detected[0].URL()
@@ -465,7 +474,7 @@ func refreshStatusAsync() {
 			sd.proxyOK = true
 		}
 		if proxy.ForceProxyActive() {
-			sd.fwText = "ON · v4+v6+UDP"
+			sd.fwText = S().FwOn
 			sd.fwOK = true
 		}
 		if proxyURL != "" {
@@ -555,8 +564,9 @@ func runGUI() int {
 	gui.hwnd = hwnd
 	gui.hover, gui.pressed, gui.focus = -1, -1, 0
 	gui.linkHover, gui.pressedLink = -1, -1
-	gui.status = statusData{proxyText: "checking…", fwText: "checking…", exitText: "checking…"}
-	gui.verdict = "Ready. Press AutoFix to repair, fence, launch and verify Muse."
+	initLang()
+	gui.status = statusData{proxyText: S().StatusChecking, fwText: S().StatusChecking, exitText: S().StatusChecking}
+	gui.verdict = S().VerdictReady
 	gui.steps = defaultSteps()
 	gui.applyDPI(false)
 	if icon != 0 {
@@ -596,24 +606,6 @@ func defaultSteps() []stepRow {
 		rows[i] = stepRow{label: shortStepLabel(l)}
 	}
 	return rows
-}
-
-// shortStepLabel trims AutoFix step labels for the compact card.
-func shortStepLabel(l string) string {
-	repl := map[string]string{
-		"Step 0: close Muse and verify exit":                         "Close Muse (Step 0)",
-		"Doctor: Muse package and endpoints":                         "Doctor: package and endpoints",
-		"Exit guard: launched-market exit":                           "Exit guard: launched market",
-		"Apply system proxy and user environment (atomic)":           "Apply proxy settings (atomic)",
-		"Firewall fence: Muse may only use the local proxy (atomic)": "Firewall fence (atomic)",
-		"Sync timezone, locale and GeoID to the proxy exit (atomic)": "Sync timezone and locale",
-		"Restart Muse with proxy environment":                        "Restart Muse",
-		"Verify: exit and live connection audit":                     "Verify: exit and audit",
-	}
-	if s, ok := repl[l]; ok {
-		return s
-	}
-	return l
 }
 
 // applyDPI reads the window DPI, sets scale and rebuilds cached fonts. With
@@ -657,13 +649,17 @@ func (g *guiState) buildFonts() {
 		gdipCreateFontFam.Call(uintptr(unsafe.Pointer(wstr("Segoe UI"))), 0, uintptr(unsafe.Pointer(&fam)))
 		g.fontFamily = fam
 	}
+	family := g.fontFamily
+	if rtl() {
+		family = g.faFontFamily()
+	}
 	mk := func(name string, size float32, bold bool) {
 		style := uintptr(fontStyleRegular)
 		if bold {
 			style = fontStyleBold
 		}
 		var font uintptr
-		gdipCreateFont.Call(g.fontFamily, f32(g.sc(size)), style, unitPixel, uintptr(unsafe.Pointer(&font)))
+		gdipCreateFont.Call(family, f32(g.sc(size)), style, unitPixel, uintptr(unsafe.Pointer(&font)))
 		g.fonts[name] = font
 	}
 	mk("title", 22, true)
@@ -686,6 +682,12 @@ func (g *guiState) dispose() {
 	}
 	if g.fontFamily != 0 {
 		gdipDeleteFontFam.Call(g.fontFamily)
+	}
+	if g.faFamilyOwned && g.faFamily != 0 {
+		gdipDeleteFontFam.Call(g.faFamily)
+	}
+	if g.fontCollection != 0 {
+		gdipDeleteColl.Call(g.fontCollection)
 	}
 	for _, bmps := range dollBitmaps {
 		for _, b := range bmps {
@@ -743,11 +745,12 @@ func guiWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case wmMouseLeave:
 		gui.hover = -1
 		gui.linkHover = -1
+		gui.langHover = false
 		gui.tracking = false
 		gui.invalidateAll()
 		return 0
 	case wmSetCursor:
-		if gui.linkHover >= 0 {
+		if gui.linkHover >= 0 || gui.langHover {
 			procSetCursor.Call(handCursor())
 			return 1
 		}
@@ -769,7 +772,7 @@ func guiWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		if running {
 			// Closing mid-AutoFix would kill the job and can leave Muse
 			// closed or half-fenced; refuse until the job finishes.
-			gui.setVerdict("AutoFix is running - wait for it to finish before closing.", 0)
+			gui.setVerdict(S().VerdictCloseBlocked, 0)
 			return 0
 		}
 		procDestroyWin.Call(hwnd)
@@ -797,7 +800,7 @@ func (g *guiState) onTimer() {
 	lay := g.layout()
 	r := winRect{int32(lay.dollX), int32(lay.dollY), int32(lay.dollX + lay.dollSize), int32(lay.dollY + lay.dollSize)}
 	procInvalidate.Call(g.hwnd, uintptr(unsafe.Pointer(&r)), 0)
-	chip := winRect{int32(lay.stateChipX), int32(lay.stateChipY), int32(lay.w), int32(lay.stateChipY + lay.stateChipH)}
+	chip := winRect{0, int32(lay.stateChipY), int32(lay.w), int32(lay.stateChipY + lay.stateChipH)}
 	procInvalidate.Call(g.hwnd, uintptr(unsafe.Pointer(&chip)), 0)
 }
 
@@ -817,12 +820,23 @@ func (g *guiState) onMouseMove(x, y int32) {
 		g.linkHover = li
 		g.invalidateAll()
 	}
-	if li >= 0 {
+	if lh := g.langAt(x, y); lh != g.langHover {
+		g.langHover = lh
+		g.invalidateAll()
+	}
+	if li >= 0 || g.langHover {
 		procSetCursor.Call(handCursor())
 	}
 }
 
 func (g *guiState) onLButtonDown(x, y int32) {
+	if g.langAt(x, y) {
+		g.langPressed = true
+		g.focus = langFocusIndex
+		procSetCapture.Call(g.hwnd)
+		g.invalidateAll()
+		return
+	}
 	if li := g.linkAt(x, y); li >= 0 {
 		g.pressedLink = li
 		procSetCapture.Call(g.hwnd)
@@ -840,6 +854,15 @@ func (g *guiState) onLButtonDown(x, y int32) {
 
 func (g *guiState) onLButtonUp(x, y int32) {
 	procReleaseCap.Call()
+	if g.langPressed {
+		wasLang := g.langAt(x, y)
+		g.langPressed = false
+		g.invalidateAll()
+		if wasLang {
+			g.toggleLang()
+		}
+		return
+	}
 	if g.pressedLink >= 0 {
 		li := g.linkAt(x, y)
 		wasLink := g.pressedLink
@@ -859,44 +882,55 @@ func (g *guiState) onLButtonUp(x, y int32) {
 	}
 }
 
+// langFocusIndex is the Tab stop after the last button: the EN/فا chip.
+const langFocusIndex = 8
+
 func (g *guiState) onKeyDown(vk uint32) {
 	switch vk {
 	case keyTab:
 		shift, _, _ := user32G.NewProc("GetKeyState").Call(keyShift)
+		stops := len(buttons) + 1
 		if int16(shift) < 0 {
-			g.focus = (g.focus + len(buttons) - 1) % len(buttons)
+			g.focus = (g.focus + stops - 1) % stops
 		} else {
-			g.focus = (g.focus + 1) % len(buttons)
+			g.focus = (g.focus + 1) % stops
 		}
 		g.invalidateAll()
 	case keyReturn, keySpace:
-		g.activate(g.focus)
+		if g.focus == langFocusIndex {
+			g.toggleLang()
+		} else {
+			g.activate(g.focus)
+		}
 	}
 }
 
 // --- layout ---
 
 type layout struct {
-	w, h       float32
-	dollX      float32
-	dollY      float32
-	dollSize   float32
-	titleX     float32
-	stateChipX float32
-	stateChipY float32
-	stateChipW float32
-	stateChipH float32
-	statusY    float32
-	primaryY   float32
-	gridY      float32
-	cardY      float32
-	cardH      float32
-	rowH       float32
-	verdictY   float32
-	footerY    float32
-	linkY      float32
-	btnRects   [8]gdipRectF
-	linkRects  [5]gdipRectF
+	w, h        float32
+	rtl         bool
+	statusCardH float32
+	langRect    gdipRectF
+	dollX       float32
+	dollY       float32
+	dollSize    float32
+	titleX      float32
+	stateChipX  float32
+	stateChipY  float32
+	stateChipW  float32
+	stateChipH  float32
+	statusY     float32
+	primaryY    float32
+	gridY       float32
+	cardY       float32
+	cardH       float32
+	rowH        float32
+	verdictY    float32
+	footerY     float32
+	linkY       float32
+	btnRects    [8]gdipRectF
+	linkRects   [5]gdipRectF
 }
 
 // footerLinks are the community/support links in the footer row. Clicks
@@ -904,14 +938,13 @@ type layout struct {
 // them, so the fence philosophy is untouched. URLs are compile-time
 // constants and every destination is live.
 var footerLinks = []struct {
-	label string
-	url   string
+	url string
 }{
-	{"★ Star", "https://github.com/dalroot/muse-cleaner"},
-	{"Donate", "https://dalroot.github.io/muse-cleaner-site/#donate"},
-	{"Telegram", "https://t.me/dallrep"},
-	{"X", "https://x.com/musepersian"},
-	{"Website", "https://dalroot.github.io/muse-cleaner-site/"},
+	{"https://github.com/dalroot/muse-cleaner"},
+	{"https://dalroot.github.io/muse-cleaner-site/#donate"},
+	{"https://t.me/dallrep"},
+	{"https://x.com/musepersian"},
+	{"https://dalroot.github.io/muse-cleaner-site/"},
 }
 
 func openURL(url string) {
@@ -929,17 +962,16 @@ func handCursor() uintptr {
 }
 
 var buttons = []struct {
-	label string
-	id    int
+	id int
 }{
-	{"AutoFix + Launch Muse", 0},
-	{"Doctor", 1},
-	{"Verify", 2},
-	{"Patch", 3},
-	{"Clean Cache", 4},
-	{"Clean Session", 5},
-	{"Rollback", 6},
-	{"Troubleshoot + Copy Report", 7},
+	{0},
+	{1},
+	{2},
+	{3},
+	{4},
+	{5},
+	{6},
+	{7},
 }
 
 func (g *guiState) layout() layout {
@@ -949,19 +981,35 @@ func (g *guiState) layout() layout {
 	h := float32(rc.B)
 	s := g.sc
 	pad := s(18)
-	lay := layout{w: w, h: h}
-	lay.dollX = pad
+	lay := layout{w: w, h: h, rtl: rtl()}
 	lay.dollY = s(16)
 	lay.dollSize = s(82)
-	lay.titleX = pad + s(96)
-	lay.stateChipX = lay.titleX
 	lay.stateChipY = s(72)
 	lay.stateChipW = s(170)
 	lay.stateChipH = s(22)
 	lay.statusY = s(112)
+	lay.statusCardH = s(34)
 	lay.primaryY = s(158)
 	lay.gridY = s(218)
 	lay.cardY = s(358) // below primary + 3x2 grid + report button
+	if lay.rtl {
+		// Persian status cards stack label over value, so the row is
+		// taller and everything below shifts down; the progress card
+		// absorbs the difference.
+		lay.statusCardH = s(42)
+		lay.primaryY = s(166)
+		lay.gridY = s(226)
+		lay.cardY = s(366)
+		lay.dollX = w - pad - lay.dollSize
+		lay.titleX = s(168)
+		lay.stateChipX = w - pad - lay.dollSize - s(14) - lay.stateChipW
+		lay.langRect = gdipRectF{pad, s(46), s(66), s(22)}
+	} else {
+		lay.dollX = pad
+		lay.titleX = pad + s(96)
+		lay.stateChipX = lay.titleX
+		lay.langRect = gdipRectF{w - pad - s(66), s(46), s(66), s(22)}
+	}
 	// Bottom-anchored: link row, footer sentence, verdict banner, then
 	// the progress card absorbs the remaining height so resizing reflows
 	// cleanly.
@@ -992,7 +1040,26 @@ func (g *guiState) layout() layout {
 		lay.btnRects[i+1] = gdipRectF{pad + col*(gw+s(8)), lay.gridY + row*s(46), gw, s(38)}
 	}
 	lay.btnRects[7] = gdipRectF{pad, lay.gridY + 2*s(46), w - 2*pad, s(38)}
+	if lay.rtl {
+		// Mirror hit rects with the visuals so clicks land where the
+		// buttons are drawn.
+		for i := range lay.btnRects {
+			r := &lay.btnRects[i]
+			r.X = w - r.X - r.W
+		}
+		for i := range lay.linkRects {
+			r := &lay.linkRects[i]
+			r.X = w - r.X - r.W
+		}
+	}
 	return lay
+}
+
+// langAt reports whether the point is on the EN/فا language chip.
+func (g *guiState) langAt(x, y int32) bool {
+	r := g.layout().langRect
+	fx, fy := float32(x), float32(y)
+	return fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H
 }
 
 // linkAt returns the footer link under the point, or -1. Links stay
@@ -1120,6 +1187,11 @@ func (g *guiState) text(gr uintptr, s string, fontName string, color uint32, rec
 	if !wrap {
 		flags |= sfNoWrap
 	}
+	if rtl() {
+		// GDI+ shapes the joined script and orders embedded LTR runs
+		// (IPs, versions) itself; Near/Far alignment follow direction.
+		flags |= sfDirectionRTL
+	}
 	var sf uintptr
 	gdipCreateStringFmt.Call(flags, 0, uintptr(unsafe.Pointer(&sf)))
 	gdipSetFmtAlign.Call(sf, align)
@@ -1135,8 +1207,12 @@ func (g *guiState) measure(gr uintptr, s string, fontName string) float32 {
 	if font == 0 {
 		return 0
 	}
+	mflags := uintptr(sfNoWrap | sfNoClip)
+	if rtl() {
+		mflags |= sfDirectionRTL
+	}
 	var sf uintptr
-	gdipCreateStringFmt.Call(sfNoWrap|sfNoClip, 0, uintptr(unsafe.Pointer(&sf)))
+	gdipCreateStringFmt.Call(mflags, 0, uintptr(unsafe.Pointer(&sf)))
 	defer gdipDeleteStringFmt.Call(sf)
 	rect := gdipRectF{0, 0, 10000, 100}
 	var box gdipRectF
@@ -1168,6 +1244,7 @@ func (g *guiState) fitText(gr uintptr, s string, fontName string, maxW float32) 
 func (g *guiState) drawScene(gr uintptr) {
 	lay := g.layout()
 	s := g.sc
+	pad := s(18)
 	status, steps, verdict, verdictK, progress, running, doll := g.snapshot()
 
 	// Background.
@@ -1200,44 +1277,92 @@ func (g *guiState) drawScene(gr uintptr) {
 	}
 
 	// Title block.
+	titleRight := lay.w - pad - lay.dollSize - s(14)
 	titleW := lay.w - lay.titleX - s(120)
+	if lay.rtl {
+		titleW = titleRight - lay.titleX
+	}
 	if titleW < s(120) {
 		titleW = s(120)
 	}
-	g.text(gr, "Muse Cleaner", "title", cInk, gdipRectF{lay.titleX, s(18), titleW, s(30)}, sfAlignNear, false)
-	g.text(gr, "Easy, leak-free Muse entry — one click.", "subtitle", cMuted, gdipRectF{lay.titleX, s(50), titleW, s(18)}, sfAlignNear, false)
+	g.text(gr, S().AppTitle, "title", cInk, gdipRectF{lay.titleX, s(18), titleW, s(30)}, sfAlignNear, false)
+	g.text(gr, S().Subtitle, "subtitle", cMuted, gdipRectF{lay.titleX, s(50), titleW, s(18)}, sfAlignNear, false)
 
 	// State chip.
-	stateLabel := "Idle · ready"
+	stateLabel := S().StateIdle
 	if running {
-		stateLabel = "Working…"
+		stateLabel = S().StateWorking
 	} else if doll == dollMilestone {
-		stateLabel = "All good · celebrating"
+		stateLabel = S().StateCelebrating
 	} else if verdictK == 2 {
-		stateLabel = "Needs attention"
+		stateLabel = S().StateAttention
 	}
 	chipW := g.measure(gr, stateLabel, "chip") + s(30)
+	chipX := lay.stateChipX
+	if lay.rtl {
+		chipX = titleRight - chipW
+	}
 	chipBg := solidBrush(cChipBg)
-	g.fillRound(gr, lay.stateChipX, lay.stateChipY, chipW, lay.stateChipH, lay.stateChipH/2, chipBg)
+	g.fillRound(gr, chipX, lay.stateChipY, chipW, lay.stateChipH, lay.stateChipH/2, chipBg)
 	gdipDeleteBrush.Call(chipBg)
 	dotR := s(3.5)
 	dotY := lay.stateChipY + lay.stateChipH/2
 	if running && (g.frame/6)%2 == 0 {
 		dotR = s(5)
 	}
+	dotCX := chipX + s(10)
+	textX := chipX + s(18)
+	if lay.rtl {
+		dotCX = chipX + chipW - s(10)
+		textX = chipX + s(4)
+	}
 	dot := solidBrush(cActive)
-	gdipFillEllipse.Call(gr, dot, f32(lay.stateChipX+s(10)-dotR), f32(dotY-dotR), f32(2*dotR), f32(2*dotR))
+	gdipFillEllipse.Call(gr, dot, f32(dotCX-dotR), f32(dotY-dotR), f32(2*dotR), f32(2*dotR))
 	gdipDeleteBrush.Call(dot)
-	g.text(gr, stateLabel, "chip", cChipText, gdipRectF{lay.stateChipX + s(18), lay.stateChipY, chipW - s(22), lay.stateChipH}, sfAlignNear, false)
+	g.text(gr, stateLabel, "chip", cChipText, gdipRectF{textX, lay.stateChipY, chipW - s(22), lay.stateChipH}, sfAlignNear, false)
 
-	// Version chip (top right).
+	// Version chip (top corner opposite the doll).
 	verLabel := "v" + Version
 	verW := g.measure(gr, verLabel, "chip") + s(20)
 	verX := lay.w - s(18) - verW
+	if lay.rtl {
+		verX = pad
+	}
 	verBg := solidBrush(cVerBg)
 	g.fillRound(gr, verX, s(18), verW, s(22), s(11), verBg)
 	gdipDeleteBrush.Call(verBg)
 	g.text(gr, verLabel, "chip", cCoralText, gdipRectF{verX, s(18), verW, s(22)}, sfAlignCenter, false)
+
+	// Language chip: EN | فا, active side in coral.
+	lr := lay.langRect
+	langFill := cCard
+	if g.langHover || g.langPressed {
+		langFill = cBtnHover
+	}
+	lf := solidBrush(langFill)
+	g.fillRound(gr, lr.X, lr.Y, lr.W, lr.H, lr.H/2, lf)
+	gdipDeleteBrush.Call(lf)
+	lp := penOf(cBtnBorder, s(1.5))
+	g.strokeRound(gr, lr.X, lr.Y, lr.W, lr.H, lr.H/2, lp)
+	gdipDeletePen.Call(lp)
+	enColor, faColor := cMuted, cMuted
+	if lay.rtl {
+		faColor = cCoralText
+	} else {
+		enColor = cCoralText
+	}
+	halfW := lr.W / 2
+	// Left half is EN, right half is فا in both directions.
+	g.text(gr, "EN", "chip", enColor, gdipRectF{lr.X, lr.Y, halfW, lr.H}, sfAlignCenter, false)
+	g.text(gr, "فا", "chip", faColor, gdipRectF{lr.X + halfW, lr.Y, halfW, lr.H}, sfAlignCenter, false)
+	div := penOf(cBtnBorder, s(1))
+	gdipDrawLine.Call(gr, div, f32(lr.X+halfW), f32(lr.Y+s(5)), f32(lr.X+halfW), f32(lr.Y+lr.H-s(5)))
+	gdipDeletePen.Call(div)
+	if g.focus == langFocusIndex {
+		fp := penOf(cCoralText, s(2))
+		g.strokeRound(gr, lr.X-s(3), lr.Y-s(3), lr.W+s(6), lr.H+s(6), lr.H/2+s(3), fp)
+		gdipDeletePen.Call(fp)
+	}
 
 	// Status chips row.
 	type chip struct {
@@ -1247,20 +1372,37 @@ func (g *guiState) drawScene(gr uintptr) {
 		ready bool
 	}
 	chips := []chip{
-		{"Proxy", status.proxyText, status.proxyOK, status.ready},
-		{"Firewall", status.fwText, status.fwOK, status.ready},
-		{"Muse", status.exitText, status.exitOK, status.ready},
+		{S().StatusProxy, status.proxyText, status.proxyOK, status.ready},
+		{S().StatusFirewall, status.fwText, status.fwOK, status.ready},
+		{S().StatusMuse, status.exitText, status.exitOK, status.ready},
 	}
-	pad := s(18)
 	cw := (lay.w - 2*pad - 2*s(8)) / 3
 	for i, c := range chips {
 		x := pad + float32(i)*(cw+s(8))
-		g.drawCard(gr, x, lay.statusY, cw, s(34), s(12))
+		if lay.rtl {
+			x = lay.w - pad - float32(i+1)*cw - float32(i)*s(8)
+		}
+		g.drawCard(gr, x, lay.statusY, cw, lay.statusCardH, s(12))
 		dotColor, halo := cAmber, cAmberBg
 		if c.ready && c.ok {
 			dotColor, halo = cGreen, cGreenBg
 		} else if c.ready && !c.ok {
 			dotColor, halo = cRed, cRedBg
+		}
+		if lay.rtl {
+			// Stacked: dot + label on the first line (from the right),
+			// value under it so "پروکسی" and the IP both fit.
+			cy := lay.statusY + s(13)
+			haloB := solidBrush(halo)
+			gdipFillEllipse.Call(gr, haloB, f32(x+cw-s(11)-s(7)), f32(cy-s(7)), f32(s(14)), f32(s(14)))
+			gdipDeleteBrush.Call(haloB)
+			dotB := solidBrush(dotColor)
+			gdipFillEllipse.Call(gr, dotB, f32(x+cw-s(11)-s(4)), f32(cy-s(4)), f32(s(8)), f32(s(8)))
+			gdipDeleteBrush.Call(dotB)
+			g.text(gr, c.label, "status", cMuted, gdipRectF{x + s(6), lay.statusY + s(2), cw - s(26), s(20)}, sfAlignNear, false)
+			val := g.fitText(gr, c.value, "statusBold", cw-s(16))
+			g.text(gr, val, "statusBold", cInk, gdipRectF{x + s(8), lay.statusY + s(21), cw - s(16), s(19)}, sfAlignNear, false)
+			continue
 		}
 		cy := lay.statusY + s(17)
 		haloB := solidBrush(halo)
@@ -1293,7 +1435,11 @@ func (g *guiState) drawScene(gr uintptr) {
 		clipPath = roundRectPath(pr.X, pr.Y, pr.W, pr.H, s(15))
 		gdipSetClipPath.Call(gr, clipPath, 0)
 		barB := solidBrush(cBarWhite)
-		gdipFillRect.Call(gr, barB, f32(pr.X), f32(pr.Y+pr.H-s(4)), f32(pr.W*progress), f32(s(4)))
+		barX := pr.X
+		if lay.rtl {
+			barX = pr.X + pr.W*(1-progress)
+		}
+		gdipFillRect.Call(gr, barB, f32(barX), f32(pr.Y+pr.H-s(4)), f32(pr.W*progress), f32(s(4)))
 		gdipDeleteBrush.Call(barB)
 		gdipResetClip.Call(gr)
 		gdipDeletePath.Call(clipPath)
@@ -1302,7 +1448,7 @@ func (g *guiState) drawScene(gr uintptr) {
 	if running {
 		primaryText = cDisabledTx
 	}
-	g.text(gr, buttons[0].label, "primary", primaryText, pr, sfAlignCenter, false)
+	g.text(gr, buttonLabel(buttons[0].id), "primary", primaryText, pr, sfAlignCenter, false)
 	if g.focus == 0 && !running {
 		fp := penOf(cCoralText, s(2))
 		g.strokeRound(gr, pr.X-s(3), pr.Y-s(3), pr.W+s(6), pr.H+s(6), s(17), fp)
@@ -1331,7 +1477,7 @@ func (g *guiState) drawScene(gr uintptr) {
 		bp := penOf(border, s(1.5))
 		g.strokeRound(gr, r.X, r.Y, r.W, r.H, s(12), bp)
 		gdipDeletePen.Call(bp)
-		g.text(gr, buttons[i].label, "button", textColor, r, sfAlignCenter, false)
+		g.text(gr, buttonLabel(buttons[i].id), "button", textColor, r, sfAlignCenter, false)
 		if g.focus == i && !running {
 			fp := penOf(cCoralText, s(2))
 			g.strokeRound(gr, r.X-s(3), r.Y-s(3), r.W+s(6), r.H+s(6), s(14), fp)
@@ -1341,7 +1487,11 @@ func (g *guiState) drawScene(gr uintptr) {
 
 	// Progress card.
 	g.drawCard(gr, pad, lay.cardY, lay.w-2*pad, lay.cardH, s(15))
-	g.text(gr, "P R O G R E S S", "cardTitle", cFaint, gdipRectF{pad + s(14), lay.cardY + s(8), s(200), s(16)}, sfAlignNear, false)
+	titleCardX := pad + s(14)
+	if lay.rtl {
+		titleCardX = lay.w - pad - s(14) - s(200)
+	}
+	g.text(gr, S().ProgressTitle, "cardTitle", cFaint, gdipRectF{titleCardX, lay.cardY + s(8), s(200), s(16)}, sfAlignNear, false)
 	rowY := lay.cardY + s(30)
 	rowH := lay.rowH
 	for i, st := range steps {
@@ -1356,6 +1506,9 @@ func (g *guiState) drawScene(gr uintptr) {
 		}
 		// Step icon.
 		cx := pad + s(14) + s(9.5)
+		if lay.rtl {
+			cx = lay.w - pad - s(14) - s(9.5)
+		}
 		cy := y + rowH/2
 		iconR := s(9.5)
 		switch st.state {
@@ -1399,10 +1552,16 @@ func (g *guiState) drawScene(gr uintptr) {
 		detailW := s(230)
 		labelMax := lay.w - 2*pad - s(40) - detailW - s(14)
 		label := g.fitText(gr, st.label, "step", labelMax)
-		g.text(gr, label, "step", labelColor, gdipRectF{pad + s(40), y, labelMax, rowH}, sfAlignNear, false)
+		labelX := pad + s(40)
+		detailX := lay.w - pad - s(14) - detailW
+		if lay.rtl {
+			detailX = pad + s(14)
+			labelX = detailX + detailW + s(12)
+		}
+		g.text(gr, label, "step", labelColor, gdipRectF{labelX, y, labelMax, rowH}, sfAlignNear, false)
 		if st.detail != "" {
 			detail := g.fitText(gr, st.detail, "detail", detailW)
-			g.text(gr, detail, "detail", cMuted, gdipRectF{lay.w - pad - s(14) - detailW, y, detailW, rowH}, sfAlignFar, false)
+			g.text(gr, detail, "detail", cMuted, gdipRectF{detailX, y, detailW, rowH}, sfAlignFar, false)
 		}
 	}
 
@@ -1419,17 +1578,18 @@ func (g *guiState) drawScene(gr uintptr) {
 	g.text(gr, verdict, "verdict", vText, gdipRectF{pad + s(14), lay.verdictY, lay.w - 2*pad - s(28), s(44)}, sfAlignNear, true)
 
 	// Footer sentence, then the community link row.
-	g.text(gr, "Rollback restores everything — one click, fully reversible.", "footer", cFaint,
+	g.text(gr, S().FooterNote, "footer", cFaint,
 		gdipRectF{pad, lay.footerY, lay.w - 2*pad, s(16)}, sfAlignCenter, false)
-	for i, lk := range footerLinks {
+	for i := range footerLinks {
 		r := lay.linkRects[i]
 		color := cMuted
 		if g.linkHover == i || g.pressedLink == i {
 			color = cCoralText
 		}
-		g.text(gr, lk.label, "footer", color, r, sfAlignCenter, false)
+		label := linkLabel(i)
+		g.text(gr, label, "footer", color, r, sfAlignCenter, false)
 		if g.linkHover == i {
-			tw := g.measure(gr, lk.label, "footer")
+			tw := g.measure(gr, label, "footer")
 			ub := solidBrush(cCoralText)
 			g.fillRound(gr, r.X+(r.W-tw)/2, r.Y+r.H-s(3), tw, s(1.5), s(0.75), ub)
 			gdipDeleteBrush.Call(ub)
@@ -1449,7 +1609,7 @@ func (g *guiState) activate(idx int) {
 	g.doll = dollWorking
 	g.dollTick = 0
 	g.progress = 0
-	g.verdict = "Working…"
+	g.verdict = S().VerdictWorking
 	g.verdictK = 0
 	g.mu.Unlock()
 	g.postRefresh()
@@ -1505,12 +1665,6 @@ func (g *guiState) jobAutoFix() {
 			g.postRefresh()
 		}
 	})
-	if err != nil && verdict == "" {
-		verdict = "AutoFix stopped: " + err.Error()
-	}
-	if err != nil {
-		verdict += " Full log: " + runLogPath()
-	}
 	kind := 2
 	success := false
 	if strings.HasPrefix(verdict, "ALL GOOD") {
@@ -1519,21 +1673,29 @@ func (g *guiState) jobAutoFix() {
 	} else if strings.HasPrefix(verdict, "NO CONNECTIONS") {
 		kind = 0
 	}
+	if err != nil && verdict == "" {
+		verdict = fmt.Sprintf(S().VAutoFixStopped, err.Error())
+	} else {
+		verdict = localizeAutoFixVerdict(verdict)
+	}
+	if err != nil {
+		verdict += fmt.Sprintf(S().VFullLog, runLogPath())
+	}
 	g.setVerdict(verdict, kind)
 	g.finishJob(success)
 }
 
 func (g *guiState) jobDoctor() {
 	g.setSteps([]stepRow{
-		{label: "Package and WebView2"},
-		{label: "Endpoints (parallel probes)"},
-		{label: "VM lease state"},
+		{label: S().DoctorPackage},
+		{label: S().DoctorEndpoints},
+		{label: S().DoctorVM},
 	})
 	g.setStep(0, stepRun, "")
 	rep := doctor.Run(true, false)
 	if rep.Package.PackageFullName == "" {
-		g.setStep(0, stepFail, "package not found")
-		g.setVerdict("Doctor: Muse package not found. Install Muse first.", 2)
+		g.setStep(0, stepFail, S().DPackageNotFound)
+		g.setVerdict(S().VDoctorNoPackage, 2)
 		g.finishJob(false)
 		return
 	}
@@ -1556,36 +1718,36 @@ func (g *guiState) jobDoctor() {
 	}
 	switch {
 	case skipCount > 0 && failCount == 0:
-		g.setStep(1, stepFail, fmt.Sprintf("%d skipped · no local proxy", skipCount))
+		g.setStep(1, stepFail, fmt.Sprintf(S().DSkippedNoProxy, num(skipCount)))
 	case failCount == 0:
-		g.setStep(1, stepOK, fmt.Sprintf("%d/%d OK", okCount, len(rep.EndpointResults)))
+		g.setStep(1, stepOK, fmt.Sprintf(S().DOkCount, num(okCount), num(len(rep.EndpointResults))))
 	default:
-		g.setStep(1, stepFail, fmt.Sprintf("%d failed · %s", failCount, firstFail))
+		g.setStep(1, stepFail, fmt.Sprintf(S().DFailedFirst, num(failCount), firstFail))
 	}
 	g.setProgress(0.66)
 	funnel := rep.FunnelState
 	if funnel == "" {
-		funnel = "not reported"
+		funnel = S().DNotReported
 	}
 	g.setStep(2, stepOK, funnel)
 	g.setProgress(1)
 	switch {
 	case skipCount > 0 && failCount == 0:
-		g.setVerdict("Doctor finished — endpoint probes skipped: no local proxy, nothing probed directly. Start your VPN/proxy client, then run Doctor again.", 2)
+		g.setVerdict(S().VDoctorSkipped, 2)
 		g.finishJob(false)
 	case failCount == 0:
-		g.setVerdict("Doctor finished — everything reachable through the proxy.", 1)
+		g.setVerdict(S().VDoctorOK, 1)
 		g.finishJob(true)
 	default:
-		g.setVerdict("Doctor finished with endpoint failures. Run AutoFix.", 2)
+		g.setVerdict(S().VDoctorFail, 2)
 		g.finishJob(false)
 	}
 }
 
 func (g *guiState) jobVerify() {
 	g.setSteps([]stepRow{
-		{label: "Proxied exit"},
-		{label: "Connection audit (TCP+UDP+v6)"},
+		{label: S().VerifyExit},
+		{label: S().VerifyAudit},
 	})
 	g.setStep(0, stepRun, "")
 	proxyURL := ""
@@ -1593,21 +1755,21 @@ func (g *guiState) jobVerify() {
 		proxyURL = detected[0].URL()
 	}
 	if proxyURL == "" {
-		g.setStep(0, stepFail, "no local proxy")
-		g.setVerdict("Verify failed: no working local proxy found. Start your VPN/proxy client.", 2)
+		g.setStep(0, stepFail, S().DNoProxy)
+		g.setVerdict(S().VVerifyNoProxy, 2)
 		g.finishJob(false)
 		return
 	}
 	geo, err := envsync.DetectExitGeo(proxyURL)
 	if err != nil {
-		g.setStep(0, stepFail, "lookup failed")
-		g.setVerdict("Verify failed: proxied exit lookup failed.", 2)
+		g.setStep(0, stepFail, S().DLookupFailed)
+		g.setVerdict(S().VVerifyLookup, 2)
 		g.finishJob(false)
 		return
 	}
 	if !envsync.IsLaunchedMarket(geo.CountryCode) {
 		g.setStep(0, stepFail, geo.CountryCode+" · "+geo.IP)
-		g.setVerdict("Verify failed: proxy exit is not a launched Muse market.", 2)
+		g.setVerdict(S().VVerifyMarket, 2)
 		g.finishJob(false)
 		return
 	}
@@ -1616,39 +1778,39 @@ func (g *guiState) jobVerify() {
 	g.setStep(1, stepRun, "")
 	rep := pollAudit(proxyPortFromURL(proxyURL), 8*time.Second)
 	if rep == nil {
-		g.setStep(1, stepFail, "audit error")
-		g.setVerdict("Verify failed: connection audit error.", 2)
+		g.setStep(1, stepFail, S().DAuditError)
+		g.setVerdict(S().VVerifyAudit, 2)
 		g.finishJob(false)
 		return
 	}
 	g.setProgress(1)
 	switch {
 	case len(rep.Bypass) > 0:
-		g.setStep(1, stepFail, fmt.Sprintf("%d bypass", len(rep.Bypass)))
-		g.setVerdict("Direct connections found. Run AutoFix to fence Muse.", 2)
+		g.setStep(1, stepFail, fmt.Sprintf(S().DBypass, num(len(rep.Bypass))))
+		g.setVerdict(S().VVerifyBypass, 2)
 		g.finishJob(false)
 	case len(rep.Proxied) > 0:
-		g.setStep(1, stepOK, fmt.Sprintf("0 bypass · %d proxied", len(rep.Proxied)))
-		g.setVerdict("ALL GOOD: Muse traffic goes through the local proxy.", 1)
+		g.setStep(1, stepOK, fmt.Sprintf(S().DNoBypass, num(len(rep.Proxied))))
+		g.setVerdict(S().VAllGood, 1)
 		g.finishJob(true)
 	default:
-		g.setStep(1, stepFail, "no connections seen")
-		g.setVerdict("No Muse connections seen yet. Use Muse, then Verify again.", 0)
+		g.setStep(1, stepFail, S().DNoConns)
+		g.setVerdict(S().VNoConns, 0)
 		g.finishJob(false)
 	}
 }
 
 func (g *guiState) jobPatch() {
 	g.setSteps([]stepRow{
-		{label: "Locate Muse and check version"},
-		{label: "Back up and apply patches"},
-		{label: "Verify patched assemblies"},
+		{label: S().PatchLocate},
+		{label: S().PatchApply},
+		{label: S().PatchVerify},
 	})
 	g.setStep(0, stepRun, "")
 	loc, err := proxy.FindMuseInstallLocation()
 	if err != nil {
-		g.setStep(0, stepFail, "not found")
-		g.setVerdict("Patch failed: "+err.Error(), 2)
+		g.setStep(0, stepFail, S().DNotFound)
+		g.setVerdict(fmt.Sprintf(S().VPatchFailed, err.Error()), 2)
 		g.finishJob(false)
 		return
 	}
@@ -1657,22 +1819,22 @@ func (g *guiState) jobPatch() {
 	g.setStep(1, stepRun, "")
 	rep, err := patcher.PatchUnpackedDir(loc, false)
 	if err != nil {
-		g.setStep(1, stepFail, "apply failed")
-		g.setVerdict("Patch failed: "+err.Error(), 2)
+		g.setStep(1, stepFail, S().DApplyFailed)
+		g.setVerdict(fmt.Sprintf(S().VPatchFailed, err.Error()), 2)
 		g.finishJob(false)
 		return
 	}
-	g.setStep(1, stepOK, fmt.Sprintf("%d methods across %d file(s)", rep.MethodsCount, len(rep.FilesPatched)))
+	g.setStep(1, stepOK, fmt.Sprintf(S().DMethods, num(rep.MethodsCount), num(len(rep.FilesPatched))))
 	g.setProgress(0.66)
 	g.setStep(2, stepRun, "")
 	g.setProgress(1)
 	if patcher.IsUnpackedPatched(loc) {
-		g.setStep(2, stepOK, "full set verified")
-		g.setVerdict("Patch set applied safely. Rollback can restore the originals.", 1)
+		g.setStep(2, stepOK, S().DFullSet)
+		g.setVerdict(S().VPatchOK, 1)
 		g.finishJob(true)
 	} else {
-		g.setStep(2, stepFail, "set incomplete")
-		g.setVerdict("Patch set incomplete — a patch matched nothing. See counts above.", 2)
+		g.setStep(2, stepFail, S().DSetIncomplete)
+		g.setVerdict(S().VPatchIncomplete, 2)
 		g.finishJob(false)
 	}
 }
@@ -1680,67 +1842,67 @@ func (g *guiState) jobPatch() {
 func (g *guiState) jobClean(session bool) {
 	if session {
 		g.setSteps([]stepRow{
-			{label: "Close Muse"},
-			{label: "Back up session state"},
-			{label: "Clean session and geo state"},
+			{label: S().CleanClose},
+			{label: S().CleanBackupState},
+			{label: S().CleanState},
 		})
 		g.setStep(0, stepRun, "")
 		proxy.CloseMuse()
-		g.setStep(0, stepOK, "tree closed")
+		g.setStep(0, stepOK, S().DTreeClosed)
 		g.setProgress(0.33)
 		g.setStep(1, stepRun, "")
 		res, err := cleaner.SurgicalClean(cleaner.CleanOptions{Mode: cleaner.ModeSession, Backup: true})
 		if err != nil {
-			g.setStep(1, stepFail, "clean failed")
-			g.setVerdict("Clean Session failed: "+err.Error(), 2)
+			g.setStep(1, stepFail, S().DCleanFailed)
+			g.setVerdict(fmt.Sprintf(S().VCleanSessionFail, err.Error()), 2)
 			g.finishJob(false)
 			return
 		}
-		g.setStep(1, stepOK, "zipped")
+		g.setStep(1, stepOK, S().DZipped)
 		g.setProgress(0.66)
 		if len(res.SkippedPaths) > 0 {
-			g.setStep(2, stepFail, fmt.Sprintf("%d skipped", len(res.SkippedPaths)))
-			g.setVerdict(fmt.Sprintf("Clean incomplete: %d paths skipped (locked).", len(res.SkippedPaths)), 2)
+			g.setStep(2, stepFail, fmt.Sprintf(S().DSkipped, num(len(res.SkippedPaths))))
+			g.setVerdict(fmt.Sprintf(S().VCleanIncomplete, num(len(res.SkippedPaths))), 2)
 			g.finishJob(false)
 			return
 		}
-		g.setStep(2, stepOK, fmt.Sprintf("%d paths", len(res.RemovedPaths)))
+		g.setStep(2, stepOK, fmt.Sprintf(S().DPaths, num(len(res.RemovedPaths))))
 		g.setProgress(1)
-		g.setVerdict("Session cleaned with a full restore point.", 1)
+		g.setVerdict(S().VSessionCleaned, 1)
 		g.finishJob(true)
 		return
 	}
 	g.setSteps([]stepRow{
-		{label: "Back up cache targets"},
-		{label: "Clean WebView2 cache"},
+		{label: S().CleanBackupCache},
+		{label: S().CleanCache},
 	})
 	g.setStep(0, stepRun, "")
 	res, err := cleaner.SurgicalClean(cleaner.CleanOptions{Mode: cleaner.ModeCache, Backup: true})
 	if err != nil {
-		g.setStep(0, stepFail, "clean failed")
-		g.setVerdict("Clean Cache failed: "+err.Error(), 2)
+		g.setStep(0, stepFail, S().DCleanFailed)
+		g.setVerdict(fmt.Sprintf(S().VCleanCacheFail, err.Error()), 2)
 		g.finishJob(false)
 		return
 	}
-	g.setStep(0, stepOK, "zip written first")
+	g.setStep(0, stepOK, S().DZipFirst)
 	g.setProgress(0.5)
 	if len(res.SkippedPaths) > 0 {
-		g.setStep(1, stepFail, fmt.Sprintf("%d skipped", len(res.SkippedPaths)))
-		g.setVerdict(fmt.Sprintf("Clean incomplete: %d paths skipped (locked).", len(res.SkippedPaths)), 2)
+		g.setStep(1, stepFail, fmt.Sprintf(S().DSkipped, num(len(res.SkippedPaths))))
+		g.setVerdict(fmt.Sprintf(S().VCleanIncomplete, num(len(res.SkippedPaths))), 2)
 		g.finishJob(false)
 		return
 	}
-	g.setStep(1, stepOK, "login preserved")
+	g.setStep(1, stepOK, S().DLoginPreserved)
 	g.setProgress(1)
-	g.setVerdict("Cache cleaned — your login is untouched.", 1)
+	g.setVerdict(S().VCacheCleaned, 1)
 	g.finishJob(true)
 }
 
 func (g *guiState) jobRollback() {
 	g.setSteps([]stepRow{
-		{label: "Firewall off"},
-		{label: "Restore proxy and environment"},
-		{label: "Restore timezone, locale, patch"},
+		{label: S().RollbackFirewall},
+		{label: S().RollbackProxy},
+		{label: S().RollbackTZ},
 	})
 	g.setStep(0, stepRun, "")
 	parts := rollbackParts()
@@ -1754,7 +1916,7 @@ func (g *guiState) jobRollback() {
 		for _, n := range names {
 			if p, ok := byName[n]; ok {
 				if p.Err != nil {
-					g.setStep(i, stepFail, n+" failed")
+					g.setStep(i, stepFail, fmt.Sprintf(S().DPartFailed, n))
 					failed = true
 					return
 				}
@@ -1770,10 +1932,10 @@ func (g *guiState) jobRollback() {
 	apply(2, "Timezone/locale/GeoID restore", "Patch restore")
 	g.setProgress(1)
 	if failed {
-		g.setVerdict("Rollback finished with errors. Run CLI rollback for detail.", 2)
+		g.setVerdict(S().VRollbackErrors, 2)
 		g.finishJob(false)
 	} else {
-		g.setVerdict("Rolled back — everything is exactly as before.", 1)
+		g.setVerdict(S().VRolledBack, 1)
 		g.finishJob(true)
 	}
 }
@@ -1785,12 +1947,12 @@ func (g *guiState) jobReport() {
 	text, findings := buildSupportReport()
 	copied := report.CopyToClipboard(text) == nil
 	path, saveErr := report.Save(text)
-	verdict := "Troubleshoot: " + findings[0]
+	verdict := fmt.Sprintf(S().VReportPrefix, localizeFinding(findings[0]))
 	if copied {
-		verdict += " Sanitized report copied to clipboard"
+		verdict += S().VReportCopied
 	}
 	if saveErr == nil {
-		verdict += " and saved to " + path + "."
+		verdict += fmt.Sprintf(S().VReportSaved, path)
 		_ = report.OpenFile(path)
 	} else {
 		verdict += "."

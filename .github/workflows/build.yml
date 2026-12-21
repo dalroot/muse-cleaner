@@ -81,3 +81,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "muse-cleaner-v$VERSION-gui.exe" "muse-cleaner-v$VERSION.exe" SHA256SUMS.txt --title "Muse Cleaner $GITHUB_REF_NAME" --notes "Official build from GitHub Actions. Verify your download against SHA256SUMS.txt and the build-provenance attestation. Source: AGPL-3.0-only."
+
+  # Renders the real GUI on a Windows runner and uploads screenshots, so
+  # UI changes (fonts, RTL layout, text shaping) are reviewed from the
+  # actual exe instead of a mockup. Pull requests only.
+  screenshot:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.4"
+
+      - name: Unpack doll assets
+        shell: pwsh
+        run: Expand-Archive -Force cmd/muse-cleaner/assets.zip cmd/muse-cleaner
+
+      - name: Build GUI binary
+        shell: pwsh
+        run: go build -trimpath -ldflags="-s -w -H windowsgui" -o muse-cleaner-gui.exe ./cmd/muse-cleaner
+
+      - name: Capture GUI screenshots (fa + en)
+        shell: pwsh
+        run: |
+          ./scripts/ci-screenshot.ps1 -Exe ./muse-cleaner-gui.exe -Lang fa -Out gui-fa.png
+          ./scripts/ci-screenshot.ps1 -Exe ./muse-cleaner-gui.exe -Lang en -Out gui-en.png
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-screenshots
+          path: |
+            gui-fa.png
+            gui-en.png
