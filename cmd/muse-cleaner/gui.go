@@ -270,10 +270,10 @@ const (
 
 	// Balanced default size: neither large nor small. Fullscreen keeps a
 	// centered content column (maxContentW) instead of stretching.
-	clientW     = 560
-	clientH     = 780
-	minClientW  = 480
-	minClientH  = 640
+	clientW     = 500
+	clientH     = 700
+	minClientW  = 440
+	minClientH  = 600
 	maxContentW = 760
 	dollTimerID = 1
 )
@@ -404,6 +404,7 @@ type guiState struct {
 	scrollY           float32
 	pendingScrollStep int
 	scrollDrag        bool
+	scrollHover       bool
 	dragStartY        float32
 	dragStartS        float32
 	// Tray state.
@@ -640,9 +641,31 @@ func (g *guiState) applyDPI(keepSize bool) {
 	}
 	g.scale = float32(dpi) / 96
 	if !keepSize {
-		rect := winRect{0, 0, int32(float32(clientW) * g.scale), int32(float32(clientH) * g.scale)}
+		// Logical size scaled once by DPI, capped to 92% of the screen so
+		// the window never opens oversized on scaled/small displays, then
+		// centered. (Screenshot bug: 560x780 logical felt huge at 125%+.)
+		cw := float32(clientW) * g.scale
+		ch := float32(clientH) * g.scale
+		screenW, _, _ := procGetSysMetrics.Call(smCxScreen)
+		screenH, _, _ := procGetSysMetrics.Call(smCyScreen)
+		if maxW := float32(screenW) * 0.92; cw > maxW {
+			cw = maxW
+		}
+		if maxH := float32(screenH) * 0.92; ch > maxH {
+			ch = maxH
+		}
+		rect := winRect{0, 0, int32(cw), int32(ch)}
 		procAdjustRect.Call(uintptr(unsafe.Pointer(&rect)), uintptr(guiStyle), 0, 0)
-		procSetWindowPos.Call(g.hwnd, 0, 0, 0, uintptr(rect.R-rect.L), uintptr(rect.B-rect.T), swpNoZOrder|swpNoActivate|0x0002 /*SWP_NOMOVE*/)
+		winW, winH := rect.R-rect.L, rect.B-rect.T
+		x := (int32(screenW) - winW) / 2
+		y := (int32(screenH) - winH) / 2
+		if x < 0 {
+			x = 0
+		}
+		if y < 0 {
+			y = 0
+		}
+		procSetWindowPos.Call(g.hwnd, 0, uintptr(x), uintptr(y), uintptr(winW), uintptr(winH), swpNoZOrder|swpNoActivate)
 	}
 	g.buildFonts()
 	g.invalidateAll()
@@ -787,6 +810,7 @@ func guiWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case wmMouseLeave:
 		gui.hover = -1
+		gui.scrollHover = false
 		gui.linkHover = -1
 		gui.langHover = false
 		gui.tracking = false
@@ -875,6 +899,15 @@ func (g *guiState) onMouseMove(x, y int32) {
 		procTrackMouse.Call(uintptr(unsafe.Pointer(&tme)))
 		g.tracking = true
 	}
+	{
+		lay := g.layout()
+		fx := float32(x) - lay.offX
+		bar := gdipRectF{lay.scrollBarX - g.sc(6), lay.cardViewY, g.sc(18), lay.cardViewH}
+		if hov := lay.maxScroll > 0 && pointIn(fx, float32(y), bar); hov != g.scrollHover {
+			g.scrollHover = hov
+			g.invalidateAll()
+		}
+	}
 	idx := g.buttonAt(x, y)
 	if idx != g.hover {
 		g.hover = idx
@@ -936,6 +969,15 @@ func (g *guiState) onLButtonDown(x, y int32) {
 		g.invalidateAll()
 		return
 	}
+	{
+		lay := g.layout()
+		fx := float32(x) - lay.offX
+		bar := gdipRectF{lay.scrollBarX - g.sc(6), lay.cardViewY, g.sc(18), lay.cardViewH}
+		if hov := lay.maxScroll > 0 && pointIn(fx, float32(y), bar); hov != g.scrollHover {
+			g.scrollHover = hov
+			g.invalidateAll()
+		}
+	}
 	idx := g.buttonAt(x, y)
 	if idx >= 0 {
 		g.pressed = idx
@@ -969,6 +1011,15 @@ func (g *guiState) onLButtonUp(x, y int32) {
 			openURL(footerLinks[li].url)
 		}
 		return
+	}
+	{
+		lay := g.layout()
+		fx := float32(x) - lay.offX
+		bar := gdipRectF{lay.scrollBarX - g.sc(6), lay.cardViewY, g.sc(18), lay.cardViewH}
+		if hov := lay.maxScroll > 0 && pointIn(fx, float32(y), bar); hov != g.scrollHover {
+			g.scrollHover = hov
+			g.invalidateAll()
+		}
 	}
 	idx := g.buttonAt(x, y)
 	was := g.pressed
@@ -1150,15 +1201,17 @@ func (g *guiState) layout() layout {
 	}
 	// Bottom-anchored: link row + footer sentence fixed below the card;
 	// the verdict banner is the last item INSIDE the scrollable card.
-	lay.linkY = h - s(26)
-	lay.footerY = lay.linkY - s(22)
+	// Footer block is reserved first (note + links + bottom padding) so
+	// the card can never overlap or clip it at any window height.
+	lay.linkY = h - s(32)
+	lay.footerY = lay.linkY - s(24)
 	lw := (w - 2*pad) / float32(len(footerLinks))
 	for i := range footerLinks {
 		lay.linkRects[i] = gdipRectF{pad + float32(i)*lw, lay.linkY - s(2), lw, s(20)}
 	}
-	lay.cardH = lay.footerY - s(10) - lay.cardY
-	if lay.cardH < s(200) {
-		lay.cardH = s(200)
+	lay.cardH = lay.footerY - s(12) - lay.cardY
+	if lay.cardH < s(120) {
+		lay.cardH = s(120)
 	}
 	// Fixed row height; long details wrap under the label instead of
 	// being truncated, and the card scrolls when content exceeds it.
@@ -1908,15 +1961,22 @@ func (g *guiState) drawScene(gr uintptr) {
 	gdipResetClip.Call(gr)
 	// Slim rounded scrollbar, only when content overflows.
 	if lay.maxScroll > 0 {
-		track := solidBrush(cPendingBg)
-		g.fillRound(gr, lay.scrollBarX, lay.cardViewY, s(6), lay.cardViewH, s(3), track)
-		gdipDeleteBrush.Call(track)
-		thumbColor := cBtnHoverBdr
-		if g.scrollDrag {
+		// Fading scrollbar: a slim quiet thumb at rest (correct edge for
+		// RTL/LTR), track + wider coral thumb only on hover/drag.
+		active := g.scrollHover || g.scrollDrag
+		barW := s(4)
+		if active {
+			barW = s(7)
+			track := solidBrush(argb(90, 244, 224, 210))
+			g.fillRound(gr, lay.scrollBarX, lay.cardViewY, barW, lay.cardViewH, barW/2, track)
+			gdipDeleteBrush.Call(track)
+		}
+		thumbColor := argb(150, 232, 180, 165)
+		if active {
 			thumbColor = cCoral1
 		}
 		thumb := solidBrush(thumbColor)
-		g.fillRound(gr, lay.scrollBarX, lay.thumbY, s(6), lay.thumbH, s(3), thumb)
+		g.fillRound(gr, lay.scrollBarX, lay.thumbY, barW, lay.thumbH, barW/2, thumb)
 		gdipDeleteBrush.Call(thumb)
 	}
 

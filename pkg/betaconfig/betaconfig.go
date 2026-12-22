@@ -31,6 +31,9 @@ import (
 const (
 	WorkerURL = "https://muse-ai.roozaneh.workers.dev/beta-config"
 	PagesURL  = "https://dalroot.github.io/muse-cleaner-site/beta/config.enc"
+	// JSDelivrURL serves the identical blob from the same repo via CDN;
+	// second fallback when the Worker and Pages are both unreachable.
+	JSDelivrURL = "https://cdn.jsdelivr.net/gh/dalroot/muse-cleaner-site@main/beta/config.enc"
 )
 
 // keyParts are XORed together at runtime. Split so a strings dump does
@@ -119,7 +122,7 @@ func LocalBlobPath() string {
 	return filepath.Join(filepath.Dir(exe), "config.enc")
 }
 
-// Fetch tries the Worker first, then GitHub Pages, and falls back to a local
+// Fetch tries the Worker first, then GitHub Pages, then jsDelivr, and falls back to a local
 // encrypted config.enc beside the executable ONLY when offline / both remote
 // sources fail. This guarantees users always receive server-side updates and
 // exit rotations while preserving offline resilience.
@@ -131,7 +134,7 @@ func Fetch(client *http.Client) (Config, string, error) {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
 	var lastErr error
-	for _, url := range []string{WorkerURL, PagesURL} {
+	for _, url := range []string{WorkerURL, PagesURL, JSDelivrURL} {
 		resp, err := client.Get(url)
 		if err != nil {
 			lastErr = err
@@ -157,5 +160,5 @@ func Fetch(client *http.Client) (Config, string, error) {
 			lastErr = err
 		}
 	}
-	return Config{}, "", fmt.Errorf("config fetch failed from worker, pages and local fallback: %w", lastErr)
+	return Config{}, "", fmt.Errorf("config fetch failed from worker, pages, jsdelivr and local fallback: %w", lastErr)
 }
