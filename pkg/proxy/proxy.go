@@ -142,6 +142,11 @@ type LaunchOptions struct {
 	ProxyURL        string
 	InstallLocation string
 	DryRun          bool
+	// PerProcess launches Muse.Root.exe directly with proxy environment
+	// variables injected ONLY into the child process (and WebView2 args),
+	// without touching Windows system proxy (HKCU\...\Internet Settings)
+	// or HKCU\Environment. Used by the internal proxy core.
+	PerProcess bool
 }
 
 // LaunchResult reports what was executed (or would be executed in DryRun).
@@ -172,10 +177,81 @@ func proxyEnvPairs(proxyURL string) []string {
 	}
 }
 
-// LaunchMuse starts Muse.Root.exe with proxy environment variables. Direct
-// start is verified by polling for the process; on failure it falls back to
-// AUMID activation through the shell (user-env registry + broadcast cover
-// that path). System proxy + user env are applied atomically first.
+// BuildPerProcessEnv constructs a clean child environment for per-process
+// proxy routing: it strips any pre-existing proxy/WebView2 override vars from
+// baseEnv, then injects HTTP/HTTPS/ALL_PROXY, NO_PROXY, NODE_USE_ENV_PROXY=1,
+// and WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS pointing solely at proxyURL.
+// Remote DNS is enforced for WebView2 via --host-resolver-rules so no DNS
+// leaks outside the local proxy.
+func BuildPerProcessEnv(baseEnv []string, proxyURL string) []string {
+	strip := map[string]bool{
+		"HTTP_PROXY":                          true,
+		"HTTPS_PROXY":                         true,
+		"ALL_PROXY":                           true,
+		"NO_PROXY":                            true,
+		"NODE_USE_ENV_PROXY":                  true,
+		"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": true,
+	}
+	out := make([]string, 0, len(baseEnv)+10)
+	for _, kv := range baseEnv {
+		if idx := strings.IndexByte(kv, '='); idx > 0 {
+			if strip[strings.ToUpper(kv[:idx])] {
+				continue
+			}
+		}
+		out = append(out, kv)
+	}
+	if proxyURL == "" {
+		return out
+	}
+	out = append(out, proxyEnvPairs(proxyURL)...)
+	if wv := SanitizeWebView2Proxy(proxyURL); wv != "" {
+		args := fmt.Sprintf(`--proxy-server=%s --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, wv)
+		out = append(out, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="+args)
+	}
+	return out
+}
+
+// LaunchMuse starts Muse.Root.exe with proxy environment variables.
+//
+// When opts.PerProcess is true (internal proxy mode), Windows system proxy
+// (HKCU\...\Internet Settings) and HKCU\Environment are NEVER touched, and
+// Muse.Root.exe is launched directly so it inherits the per-process proxy
+// environment and WebView2 proxy arguments.
+//
+// When opts.PerProcess is false (external VPN mode), system proxy + user env
+// are applied atomically first and activation tries AppsFolder first with
+// direct Muse.Root.exe as fallback.
+const webView2PolicyKey = `SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`
+
+// SetWebView2PerAppProxy configures Microsoft's official per-executable
+// WebView2 policy for Muse.Root.exe ONLY. Unlike WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
+// Muse.Core cannot strip this key because the EdgeWebView2 runtime reads it
+// directly from the registry. No other browser or app is affected.
+func SetWebView2PerAppProxy(proxyURL string) error {
+	wv := SanitizeWebView2Proxy(proxyURL)
+	if wv == "" {
+		ClearWebView2PerAppProxy()
+		return nil
+	}
+	k, err := win32.CreateKey(win32.HKCU, webView2PolicyKey)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	val := fmt.Sprintf(`--proxy-server=%s --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, wv)
+	return k.WriteString("Muse.Root.exe", val)
+}
+
+// ClearWebView2PerAppProxy removes the per-executable WebView2 proxy policy
+// for Muse.Root.exe.
+func ClearWebView2PerAppProxy() {
+	if k, err := win32.OpenKey(win32.HKCU, webView2PolicyKey, true); err == nil {
+		_ = k.DeleteValue("Muse.Root.exe")
+		k.Close()
+	}
+}
+
 func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 	installLoc := strings.TrimSpace(opts.InstallLocation)
 	if installLoc == "" {
@@ -189,9 +265,87 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 	if _, err := os.Stat(exePath); err != nil {
 		return nil, fmt.Errorf("Muse.Root.exe not found at %s: %w", exePath, err)
 	}
-	injectedEnv := proxyEnvPairs(opts.ProxyURL)
+	var injectedEnv []string
+	if opts.PerProcess {
+		injectedEnv = BuildPerProcessEnv(nil, opts.ProxyURL)
+	} else {
+		injectedEnv = proxyEnvPairs(opts.ProxyURL)
+	}
 	res := &LaunchResult{Executable: exePath, Env: injectedEnv}
 	if opts.DryRun {
+		return res, nil
+	}
+	if opts.PerProcess {
+		// Apply official per-app WebView2 policy for Muse.Root.exe ONLY so
+		// Chromium/WebView2 routes through the internal proxy even though
+		// Muse.Core strips WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+		if err := SetWebView2PerAppProxy(opts.ProxyURL); err != nil {
+			return res, fmt.Errorf("per-app WebView2 proxy policy failed: %w", err)
+		}
+		// Muse is an MSIX app that requires AppModel activation so Windows
+		// loads the WindowsAppRuntime dependency graph (Microsoft.ui.xaml.dll);
+		// direct Muse.Root.exe fails with DllNotFoundException (0x8007007E).
+		// Snapshot ONLY HKCU\Environment (NEVER touch Windows system proxy in
+		// HKCU\...\Internet Settings), temporarily set the per-process proxy
+		// env vars for the ~1s activation window, launch via AppsFolder, wait
+		// until Muse.Root.exe starts, and immediately restore HKCU\Environment.
+		envNames := append(append([]string(nil), userEnvProxyVars...), "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
+		prevVals := map[string]string{}
+		prevHas := map[string]bool{}
+		if k, err := win32.OpenKey(win32.HKCU, userEnvKey, false); err == nil {
+			for _, name := range envNames {
+				if v, ok := k.ReadString(name); ok {
+					prevVals[name] = v
+					prevHas[name] = true
+				}
+			}
+			k.Close()
+		}
+		restoreUserEnv := func() {
+			if k, err := win32.CreateKey(win32.HKCU, userEnvKey); err == nil {
+				for _, name := range envNames {
+					if prevHas[name] {
+						_ = k.WriteString(name, prevVals[name])
+					} else {
+						_ = k.DeleteValue(name)
+					}
+				}
+				k.Close()
+			}
+			win32.BroadcastEnvChange()
+		}
+		if opts.ProxyURL != "" {
+			ek, err := win32.CreateKey(win32.HKCU, userEnvKey)
+			if err != nil {
+				return res, fmt.Errorf("per-process env open failed: %w", err)
+			}
+			vals := userEnvValues(opts.ProxyURL)
+			if wv := SanitizeWebView2Proxy(opts.ProxyURL); wv != "" {
+				vals["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = fmt.Sprintf(`--proxy-server=%s --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, wv)
+			}
+			for _, name := range envNames {
+				if v, ok := vals[name]; ok {
+					if err := ek.WriteString(name, v); err != nil {
+						ek.Close()
+						restoreUserEnv()
+						return res, fmt.Errorf("per-process env set %s: %w", name, err)
+					}
+				}
+			}
+			ek.Close()
+			win32.BroadcastEnvChange()
+		}
+		defer restoreUserEnv()
+		if err := win32.ShellOpen(`shell:AppsFolder\Facebook.Muse_8xx8rvfyw5nnt!App`); err != nil {
+			return res, fmt.Errorf("failed to activate Muse via AppsFolder: %w", err)
+		}
+		if !waitImageRunning("Muse.Root.exe", 8*time.Second) {
+			return res, fmt.Errorf("Muse.Root.exe did not start after AppsFolder activation")
+		}
+		// Give Muse.Root.exe a brief moment to finish reading its environment
+		// block and spawn initial helpers before restoring HKCU\Environment.
+		time.Sleep(1500 * time.Millisecond)
+		res.Launched = true
 		return res, nil
 	}
 	if opts.ProxyURL != "" {

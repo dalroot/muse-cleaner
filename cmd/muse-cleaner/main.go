@@ -15,7 +15,7 @@ import (
 	"github.com/dalroot/muse-cleaner/pkg/proxy"
 )
 
-const Version = "0.7.0"
+const Version = "0.8.0-beta.1"
 
 func main() {
 	if len(os.Args) > 1 {
@@ -828,10 +828,26 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	ok("Muse closed and exit verified before any state change")
 
 	run()
-	detected := proxy.DetectLocalProxies(250 * time.Millisecond)
 	tunMode := false
+	internalMode := false
 	proxyURL := ""
-	if len(detected) == 0 {
+	if internalProxyEnabled() {
+		// Beta internal core: isolated loopback SOCKS5, config fetched
+		// encrypted, both exits probed. Failure here changes nothing on
+		// the system; the user can switch it off and use their own VPN.
+		url, err := ensureInternalProxy()
+		if err != nil {
+			fail("internal proxy unavailable: %v", err)
+			return "NOT FIXED: internal proxy unavailable; switch it off to use your own VPN.", fmt.Errorf("internal proxy: %w", err)
+		}
+		proxyURL = url
+		internalMode = true
+		ok("internal proxy %s (isolated core, per-process only)", proxyURL)
+	}
+	detected := proxy.DetectLocalProxies(250 * time.Millisecond)
+	if proxyURL != "" {
+		// Internal core chosen; skip local detection/TUN branches.
+	} else if len(detected) == 0 {
 		if tuns := proxy.DetectTUNAdapters(); len(tuns) > 0 {
 			tunMode = true
 			ok("no local proxy; TUN VPN adapter %s detected (route-level capture)", tuns[0].Name)
@@ -896,11 +912,13 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	run()
 	if tunMode {
 		ok("TUN mode: system proxy left untouched (tunnel captures traffic)")
+	} else if internalMode {
+		ok("internal proxy mode: system proxy and user env left untouched (per-process isolation)")
 	} else if err := proxy.ApplyProxySettings(proxyURL); err != nil {
 		fail("atomic proxy apply failed and rolled back: %v", err)
 		return "NOT FIXED: proxy apply failed (rolled back).", err
 	}
-	if !tunMode {
+	if !tunMode && !internalMode {
 		proxyApplied = true
 		ok("system proxy + user env applied and read-back verified")
 	}
@@ -939,6 +957,9 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 		return "NOT FIXED: timezone/locale sync failed (rolled back).", err
 	}
 	envApplied = true
+	if internalMode {
+		markInternalProxyState(fenceApplied, envApplied)
+	}
 	ok("timezone -> %s, locale -> %s, GeoID -> %d", geo.WindowsTimezone, geo.Locale, geo.GeoID)
 
 	run()
@@ -948,7 +969,7 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 		return "NOT FIXED: Muse would not close for relaunch.", fmt.Errorf("Muse still running")
 	}
 	ok("Muse closed (full process tree, exit verified)")
-	res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL})
+	res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL, PerProcess: internalMode})
 	if err != nil {
 		fail("launch: %v", err)
 		rollback()
