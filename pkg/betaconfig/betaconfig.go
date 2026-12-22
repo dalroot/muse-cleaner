@@ -119,14 +119,14 @@ func LocalBlobPath() string {
 	return filepath.Join(filepath.Dir(exe), "config.enc")
 }
 
-// Fetch tries the local encrypted blob beside the exe first (beta
-// test path), then the Worker, then GitHub Pages. client may be nil.
+// Fetch tries the Worker first, then GitHub Pages, and falls back to a local
+// encrypted config.enc beside the executable ONLY when offline / both remote
+// sources fail. This guarantees users always receive server-side updates and
+// exit rotations while preserving offline resilience.
+//
+// TODO(#32): Add Ed25519 signature verification with version/expiry/anti-rollback
+// once the server-side signing public key is provisioned.
 func Fetch(client *http.Client) (Config, string, error) {
-	if blob, err := os.ReadFile(LocalBlobPath()); err == nil {
-		if cfg, err := Decrypt(blob); err == nil {
-			return cfg, "local:config.enc", nil
-		}
-	}
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
@@ -150,5 +150,12 @@ func Fetch(client *http.Client) (Config, string, error) {
 		}
 		return cfg, url, nil
 	}
-	return Config{}, "", fmt.Errorf("config fetch failed from local blob, worker and pages: %w", lastErr)
+	if blob, err := os.ReadFile(LocalBlobPath()); err == nil {
+		if cfg, err := Decrypt(blob); err == nil {
+			return cfg, "local:config.enc", nil
+		} else {
+			lastErr = err
+		}
+	}
+	return Config{}, "", fmt.Errorf("config fetch failed from worker, pages and local fallback: %w", lastErr)
 }

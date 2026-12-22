@@ -3,6 +3,7 @@ package internalproxy
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net"
 	"strconv"
@@ -178,17 +179,28 @@ func TestSOCKS5LoopbackOnlyAndStop(t *testing.T) {
 }
 
 func TestPickExitSkipsDead(t *testing.T) {
-	exit, stop := fakeSSServer(t, "aes-256-gcm", "pw")
-	defer stop()
 	dead := Exit{Name: "dead", Host: "127.0.0.1", Port: 1, Method: "aes-256-gcm", Password: "pw"}
-	best, _, err := PickExit([]Exit{dead, exit}, 3*time.Second)
+	slow := Exit{Name: "slow", Host: "127.0.0.1", Port: 2, Method: "aes-256-gcm", Password: "pw"}
+	fast := Exit{Name: "fast", Host: "127.0.0.1", Port: 3, Method: "aes-256-gcm", Password: "pw"}
+	probe := func(e Exit, _ time.Duration) (time.Duration, error) {
+		switch e.Name {
+		case "dead":
+			return 0, errors.New("tls probe timeout")
+		case "slow":
+			return 800 * time.Millisecond, nil
+		case "fast":
+			return 200 * time.Millisecond, nil
+		}
+		return 0, errors.New("unknown exit")
+	}
+	best, _, err := PickExitWithProbe([]Exit{dead, slow, fast}, 3*time.Second, probe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if best.Name != "test" {
-		t.Fatalf("picked %q", best.Name)
+	if best.Name != "fast" {
+		t.Fatalf("picked %q, want fast", best.Name)
 	}
-	if _, _, err := PickExit([]Exit{dead}, time.Second); err == nil {
-		t.Fatal("expected error when all exits dead")
+	if _, _, err := PickExitWithProbe([]Exit{dead}, time.Second, probe); err == nil {
+		t.Fatal("expected error when all exits fail probe")
 	}
 }

@@ -177,41 +177,6 @@ func proxyEnvPairs(proxyURL string) []string {
 	}
 }
 
-// BuildPerProcessEnv constructs a clean child environment for per-process
-// proxy routing: it strips any pre-existing proxy/WebView2 override vars from
-// baseEnv, then injects HTTP/HTTPS/ALL_PROXY, NO_PROXY, NODE_USE_ENV_PROXY=1,
-// and WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS pointing solely at proxyURL.
-// Remote DNS is enforced for WebView2 via --host-resolver-rules so no DNS
-// leaks outside the local proxy.
-func BuildPerProcessEnv(baseEnv []string, proxyURL string) []string {
-	strip := map[string]bool{
-		"HTTP_PROXY":                          true,
-		"HTTPS_PROXY":                         true,
-		"ALL_PROXY":                           true,
-		"NO_PROXY":                            true,
-		"NODE_USE_ENV_PROXY":                  true,
-		"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": true,
-	}
-	out := make([]string, 0, len(baseEnv)+10)
-	for _, kv := range baseEnv {
-		if idx := strings.IndexByte(kv, '='); idx > 0 {
-			if strip[strings.ToUpper(kv[:idx])] {
-				continue
-			}
-		}
-		out = append(out, kv)
-	}
-	if proxyURL == "" {
-		return out
-	}
-	out = append(out, proxyEnvPairs(proxyURL)...)
-	if wv := SanitizeWebView2Proxy(proxyURL); wv != "" {
-		args := fmt.Sprintf(`--proxy-server=%s --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, wv)
-		out = append(out, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="+args)
-	}
-	return out
-}
-
 // LaunchMuse starts Muse.Root.exe with proxy environment variables.
 //
 // When opts.PerProcess is true (internal proxy mode), Windows system proxy
@@ -265,12 +230,7 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 	if _, err := os.Stat(exePath); err != nil {
 		return nil, fmt.Errorf("Muse.Root.exe not found at %s: %w", exePath, err)
 	}
-	var injectedEnv []string
-	if opts.PerProcess {
-		injectedEnv = BuildPerProcessEnv(nil, opts.ProxyURL)
-	} else {
-		injectedEnv = proxyEnvPairs(opts.ProxyURL)
-	}
+	injectedEnv := proxyEnvPairs(opts.ProxyURL)
 	res := &LaunchResult{Executable: exePath, Env: injectedEnv}
 	if opts.DryRun {
 		return res, nil

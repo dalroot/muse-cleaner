@@ -18,6 +18,7 @@ import (
 	"crypto/md5"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/tls"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -187,6 +188,10 @@ func DialExit(exit Exit, host string, port int, timeout time.Duration) (net.Conn
 	if err != nil {
 		return nil, err
 	}
+	if tc, ok := raw.(*net.TCPConn); ok {
+		_ = tc.SetKeepAlive(true)
+		_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	}
 	salt := make([]byte, n)
 	if _, err := rand.Read(salt); err != nil {
 		raw.Close()
@@ -241,43 +246,47 @@ func (c *lazySSConn) Read(p []byte) (int, error) {
 	return c.ssConn.Read(p)
 }
 
-// Probe measures one exit by opening an encrypted stream to a well-known
-// anycast address and completing the server handshake with a 1-byte read
-// attempt bounded by timeout. It sends no user data.
+// Probe measures one exit by opening an encrypted stream to muse.ai:443
+// and completing a real TLS handshake through the exit, bounded by timeout.
+// Fail-closed: any dial error, timeout, EOF, or TLS/decrypt failure returns
+// an error instead of treating timeouts as healthy.
 func Probe(exit Exit, timeout time.Duration) (time.Duration, error) {
+	const targetHost = "muse.ai"
 	start := time.Now()
-	conn, err := DialExit(exit, "1.1.1.1", 443, timeout)
+	conn, err := DialExit(exit, targetHost, 443, timeout)
 	if err != nil {
 		return 0, err
 	}
 	defer conn.Close()
-	_ = conn.SetReadDeadline(time.Now().Add(timeout))
-	// A TLS ServerHello only comes after a ClientHello; instead just
-	// verify the SS handshake salt arrives by peeking with a short read:
-	// servers send salt only with first payload, so probe = TCP+SS write
-	// success plus no immediate reset within a brief window.
-	buf := make([]byte, 1)
-	_ = conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
-	_, err = conn.Read(buf)
-	if err != nil {
-		var ne net.Error
-		if errors.As(err, &ne) && ne.Timeout() {
-			return time.Since(start), nil // no reset: exit accepted stream
-		}
-		if errors.Is(err, io.EOF) {
-			return 0, errors.New("exit closed stream")
-		}
-		// Decrypt/handshake errors mean wrong config: fail.
-		return 0, err
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+	tlsConn := tls.Client(conn, &tls.Config{
+		ServerName: targetHost,
+		MinVersion: tls.VersionTLS12,
+	})
+	if err := tlsConn.Handshake(); err != nil {
+		return 0, fmt.Errorf("tls probe to %s failed: %w", targetHost, err)
 	}
+	_ = tlsConn.Close()
 	return time.Since(start), nil
 }
 
-// PickExit probes every exit concurrently and returns the fastest healthy
-// one. All exits failing is an error; nothing is changed on the system.
+// ProbeFunc probes a single exit and returns its measured latency or error.
+type ProbeFunc func(exit Exit, timeout time.Duration) (time.Duration, error)
+
+// PickExit probes every exit concurrently with the real TLS Probe and returns
+// the fastest healthy one. All exits failing is an error (fail-closed).
 func PickExit(exits []Exit, timeout time.Duration) (Exit, time.Duration, error) {
+	return PickExitWithProbe(exits, timeout, Probe)
+}
+
+// PickExitWithProbe probes every exit concurrently using probe and returns
+// the fastest healthy one.
+func PickExitWithProbe(exits []Exit, timeout time.Duration, probe ProbeFunc) (Exit, time.Duration, error) {
 	if len(exits) == 0 {
 		return Exit{}, 0, errors.New("no exits configured")
+	}
+	if probe == nil {
+		probe = Probe
 	}
 	type res struct {
 		exit Exit
@@ -287,7 +296,7 @@ func PickExit(exits []Exit, timeout time.Duration) (Exit, time.Duration, error) 
 	ch := make(chan res, len(exits))
 	for _, e := range exits {
 		go func(e Exit) {
-			d, err := Probe(e, timeout)
+			d, err := probe(e, timeout)
 			ch <- res{e, d, err}
 		}(e)
 	}
@@ -310,10 +319,13 @@ func PickExit(exits []Exit, timeout time.Duration) (Exit, time.Duration, error) 
 	return best.exit, best.d, nil
 }
 
+const maxConns = 256
+
 // Server is the loopback SOCKS5 front-end for one chosen exit.
 type Server struct {
 	ln   net.Listener
 	exit Exit
+	sem  chan struct{}
 	mu   sync.Mutex
 	open map[net.Conn]struct{}
 	done chan struct{}
@@ -327,7 +339,13 @@ func Start(exit Exit) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{ln: ln, exit: exit, open: map[net.Conn]struct{}{}, done: make(chan struct{})}
+	s := &Server{
+		ln:   ln,
+		exit: exit,
+		sem:  make(chan struct{}, maxConns),
+		open: map[net.Conn]struct{}{},
+		done: make(chan struct{}),
+	}
 	go s.acceptLoop()
 	return s, nil
 }
@@ -372,8 +390,20 @@ func (s *Server) acceptLoop() {
 		if err != nil {
 			return
 		}
+		select {
+		case s.sem <- struct{}{}:
+		default:
+			c.Close() // at capacity: fail fast instead of unbounded goroutines
+			continue
+		}
+		if tc, ok := c.(*net.TCPConn); ok {
+			_ = tc.SetKeepAlive(true)
+			_ = tc.SetKeepAlivePeriod(30 * time.Second)
+		}
 		s.track(c)
 		go func() {
+			defer func() { _ = recover() }() // one bad conn never kills the core
+			defer func() { <-s.sem }()
 			defer s.untrack(c)
 			defer c.Close()
 			s.serveSOCKS(c)
@@ -446,7 +476,15 @@ func (s *Server) serveSOCKS(c net.Conn) {
 	}
 	_ = c.SetDeadline(time.Time{})
 	done := make(chan struct{}, 2)
-	go func() { io.Copy(up, c); done <- struct{}{} }()
-	go func() { io.Copy(c, up); done <- struct{}{} }()
+	go func() {
+		defer func() { _ = recover() }()
+		io.Copy(up, c)
+		done <- struct{}{}
+	}()
+	go func() {
+		defer func() { _ = recover() }()
+		io.Copy(c, up)
+		done <- struct{}{}
+	}()
 	<-done
 }
