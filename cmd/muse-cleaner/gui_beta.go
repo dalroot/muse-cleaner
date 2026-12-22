@@ -36,14 +36,22 @@ var betaEnvApplied bool
 var betaEnabled atomic.Bool
 var betaEnabledOnce sync.Once
 
-// welcomeURL is the post-connection welcome page. It stays empty until
-// the real Roozaneh/Veiland page is supplied; no placeholder link ships.
-var welcomeURL = ""
+// welcomeURL is the post-connection welcome page, a sub-path of the
+// Muse Cleaner site. It opens in the user's browser only after a
+// successful AutoFix run has launched Muse and verified its traffic
+// (see jobAutoFix); never before, and at most once per successful run.
+const welcomeURL = "https://dalroot.github.io/muse-cleaner/welcome/"
 
-// openWelcomeIfConfigured opens the welcome page after a successful
-// connection, once a real URL is configured.
+// welcomeOpened gates the welcome page to one open per AutoFix run;
+// jobAutoFix resets it when a run starts.
+var welcomeOpened atomic.Bool
+
+func resetWelcomeGate() { welcomeOpened.Store(false) }
+
+// openWelcomeIfConfigured opens the welcome page once per successful
+// AutoFix run.
 func openWelcomeIfConfigured() {
-	if strings.TrimSpace(welcomeURL) != "" {
+	if strings.TrimSpace(welcomeURL) != "" && welcomeOpened.CompareAndSwap(false, true) {
 		openURL(welcomeURL)
 	}
 }

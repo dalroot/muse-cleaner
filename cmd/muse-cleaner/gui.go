@@ -1983,6 +1983,7 @@ func (g *guiState) activate(idx int) {
 }
 
 func (g *guiState) jobAutoFix() {
+	resetWelcomeGate()
 	g.setSteps(defaultSteps())
 	verdict, err := runAutoFix(func(ev stepEvent) {
 		i := ev.Index - 1
