@@ -124,6 +124,15 @@ type Strings struct {
 	InternalProxySub   string
 	InternalProxyReady string
 	BtnUpdate          string
+	BtnPing            string
+	BtnStop            string
+	PingChecking       string
+	PingResult         string // %s = milliseconds
+	PingFailed         string
+	Stopped            string
+	TrayTip            string
+	TrayRestore        string
+	TrayExit           string
 	UpdateChecking     string
 	UpdateNone         string
 	UpdateAvailable    string

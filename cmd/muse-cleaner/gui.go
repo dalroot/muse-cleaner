@@ -138,6 +138,8 @@ var (
 	gdipFillRect        = gdiplus.NewProc("GdipFillRectangle")
 	gdipDrawLine        = gdiplus.NewProc("GdipDrawLine")
 	gdipSetClipPath     = gdiplus.NewProc("GdipSetClipPath")
+	gdipSetClipRect     = gdiplus.NewProc("GdipSetClipRect")
+	gdipTranslate       = gdiplus.NewProc("GdipTranslateWorldTransform")
 	gdipResetClip       = gdiplus.NewProc("GdipResetClip")
 	gdipCreateFontFam   = gdiplus.NewProc("GdipCreateFontFamilyFromName")
 	gdipDeleteFontFam   = gdiplus.NewProc("GdipDeleteFontFamily")
@@ -227,6 +229,8 @@ const (
 	wmEraseBkgnd    = 0x0014
 	wmGetMinMaxInfo = 0x0024
 	wmMouseMove     = 0x0200
+	wmMouseWheel    = 0x020A
+	wmCommand       = 0x0111
 	wmLButtonDown   = 0x0201
 	wmLButtonUp     = 0x0202
 	wmMouseLeave    = 0x02A3
@@ -238,6 +242,7 @@ const (
 	wmApp           = 0x8000
 	wmAppRefresh    = wmApp + 1
 	wmAppDollReady  = wmApp + 2
+	wmAppTray       = wmApp + 3
 
 	wsCaption     = 0x00C00000
 	wsSysMenu     = 0x00080000
@@ -263,10 +268,13 @@ const (
 	srccopy         = 0x00CC0020
 	dpiPerMonitorV2 = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
 
-	clientW     = 600
-	clientH     = 820
-	minClientW  = 520
-	minClientH  = 700
+	// Balanced default size: neither large nor small. Fullscreen keeps a
+	// centered content column (maxContentW) instead of stretching.
+	clientW     = 560
+	clientH     = 780
+	minClientW  = 480
+	minClientH  = 640
+	maxContentW = 760
 	dollTimerID = 1
 )
 
@@ -391,6 +399,15 @@ type guiState struct {
 	fontCollection uintptr
 	langHover      bool
 	langPressed    bool
+	// Progress-card scroll (UI thread only; pendingScrollStep is set by
+	// job goroutines under mu and applied on the next paint).
+	scrollY           float32
+	pendingScrollStep int
+	scrollDrag        bool
+	dragStartY        float32
+	dragStartS        float32
+	// Tray state.
+	inTray bool
 }
 
 var gui guiState
@@ -422,6 +439,9 @@ func (g *guiState) setStep(i int, state stepState, detail string) {
 			g.steps[i].detail = detail
 		}
 	}
+	if state == stepRun || state == stepFail {
+		g.pendingScrollStep = i
+	}
 	g.mu.Unlock()
 	g.postRefresh()
 }
@@ -444,6 +464,7 @@ func (g *guiState) setProgress(f float32) {
 // finishJob ends a job: doll celebrates on success, status refreshes.
 func (g *guiState) finishJob(success bool) {
 	g.mu.Lock()
+	g.pendingScrollStep = -2 // reveal the verdict banner
 	g.running = false
 	g.progress = 0
 	if success {
@@ -563,6 +584,7 @@ func runGUI() int {
 	}
 	gui.hwnd = hwnd
 	gui.hover, gui.pressed, gui.focus = -1, -1, 0
+	gui.pendingScrollStep = -1
 	gui.linkHover, gui.pressedLink = -1, -1
 	initLang()
 	gui.status = statusData{proxyText: S().StatusChecking, fwText: S().StatusChecking, exitText: S().StatusChecking}
@@ -742,6 +764,27 @@ func guiWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	case wmMouseMove:
 		gui.onMouseMove(int32(int16(lParam)), int32(int16(lParam>>16)))
 		return 0
+	case wmMouseWheel:
+		// wParam high word is the signed wheel delta (120 per notch).
+		delta := float32(int16(wParam >> 16))
+		lay := gui.layout()
+		// Only scroll when the pointer is over the progress card.
+		var pt struct{ X, Y int32 }
+		user32G.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&pt)))
+		user32G.NewProc("ScreenToClient").Call(hwnd, uintptr(unsafe.Pointer(&pt)))
+		fx := float32(pt.X) - lay.offX
+		if fx >= gui.sc(18) && fx < lay.w-gui.sc(18) && float32(pt.Y) >= lay.cardY && float32(pt.Y) < lay.cardY+lay.cardH {
+			gui.scrollY -= delta / 120 * gui.sc(48)
+			gui.clampScroll()
+			gui.invalidateAll()
+		}
+		return 0
+	case wmAppTray:
+		gui.onTrayEvent(uint32(lParam & 0xFFFF))
+		return 0
+	case wmCommand:
+		gui.onTrayCommand(uint32(wParam & 0xFFFF))
+		return 0
 	case wmMouseLeave:
 		gui.hover = -1
 		gui.linkHover = -1
@@ -775,9 +818,17 @@ func guiWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			gui.setVerdict(S().VerdictCloseBlocked, 0)
 			return 0
 		}
+		if internalProxyRunning() && !gui.inTray {
+			// The internal core dies with the app; closing would leave
+			// Muse without its proxy. Minimize to tray instead. A real
+			// exit (with clean stop) lives in the tray menu / Stop button.
+			gui.hideToTray()
+			return 0
+		}
 		procDestroyWin.Call(hwnd)
 		return 0
 	case wmDestroy:
+		gui.removeTrayIcon()
 		stopInternalProxy()
 		procKillTimer.Call(hwnd, dollTimerID)
 		procPostQuit.Call(0)
@@ -804,11 +855,21 @@ func (g *guiState) onTimer() {
 		return
 	}
 	lay := g.layout()
-	r := winRect{int32(lay.dollX), int32(lay.dollY), int32(lay.dollX + lay.dollSize), int32(lay.dollY + lay.dollSize)}
+	r := winRect{int32(lay.offX + lay.dollX), int32(lay.dollY), int32(lay.offX + lay.dollX + lay.dollSize), int32(lay.dollY + lay.dollSize)}
 	procInvalidate.Call(g.hwnd, uintptr(unsafe.Pointer(&r)), 0)
 }
 
 func (g *guiState) onMouseMove(x, y int32) {
+	if g.scrollDrag {
+		lay := g.layout()
+		if lay.maxScroll > 0 && lay.cardViewH > lay.thumbH {
+			dy := float32(y) - g.dragStartY
+			g.scrollY = g.dragStartS + dy*lay.maxScroll/(lay.cardViewH-lay.thumbH)
+			g.clampScroll()
+			g.invalidateAll()
+		}
+		return
+	}
 	if !g.tracking {
 		tme := trackMouseEvent{cbSize: uint32(unsafe.Sizeof(trackMouseEvent{})), dwFlags: tmeLeave, hwndTrack: g.hwnd}
 		procTrackMouse.Call(uintptr(unsafe.Pointer(&tme)))
@@ -828,12 +889,32 @@ func (g *guiState) onMouseMove(x, y int32) {
 		g.langHover = lh
 		g.invalidateAll()
 	}
-	if li >= 0 || g.langHover || g.switchAt(x, y) || g.updateAt(x, y) {
+	if li >= 0 || g.langHover || g.switchAt(x, y) || g.updateAt(x, y) || g.pingAt(x, y) || g.stopAt(x, y) {
 		procSetCursor.Call(handCursor())
 	}
 }
 
 func (g *guiState) onLButtonDown(x, y int32) {
+	if g.pingAt(x, y) {
+		g.jobPing()
+		return
+	}
+	if g.stopAt(x, y) {
+		g.jobStop()
+		return
+	}
+	{
+		lay := g.layout()
+		fx := float32(x) - lay.offX
+		thumb := gdipRectF{lay.scrollBarX - g.sc(4), lay.thumbY, g.sc(14), lay.thumbH}
+		if lay.maxScroll > 0 && pointIn(fx, float32(y), thumb) {
+			g.scrollDrag = true
+			g.dragStartY = float32(y)
+			g.dragStartS = g.scrollY
+			procSetCapture.Call(g.hwnd)
+			return
+		}
+	}
 	if g.switchAt(x, y) {
 		g.toggleInternalProxy()
 		return
@@ -866,6 +947,10 @@ func (g *guiState) onLButtonDown(x, y int32) {
 
 func (g *guiState) onLButtonUp(x, y int32) {
 	procReleaseCap.Call()
+	if g.scrollDrag {
+		g.scrollDrag = false
+		return
+	}
 	if g.langPressed {
 		wasLang := g.langAt(x, y)
 		g.langPressed = false
@@ -920,7 +1005,9 @@ func (g *guiState) onKeyDown(vk uint32) {
 // --- layout ---
 
 type layout struct {
-	w, h        float32
+	w, h        float32 // content column size (centered in the window)
+	offX        float32 // window-space x offset of the content column
+	winW        float32
 	rtl         bool
 	statusCardH float32
 	langRect    gdipRectF
@@ -944,7 +1031,17 @@ type layout struct {
 	btnRects    [8]gdipRectF
 	switchRect  gdipRectF
 	updateRect  gdipRectF
+	pingRect    gdipRectF
+	stopRect    gdipRectF
 	linkRects   [5]gdipRectF
+	// Progress-card scroll geometry.
+	cardViewY  float32 // viewport top (below the card title)
+	cardViewH  float32
+	contentH   float32 // rows + verdict banner inside the card
+	maxScroll  float32
+	scrollBarX float32
+	thumbY     float32
+	thumbH     float32
 }
 
 // footerLinks are the community/support links in the footer row. Clicks
@@ -991,11 +1088,17 @@ var buttons = []struct {
 func (g *guiState) layout() layout {
 	var rc winRect
 	procGetClientRect.Call(g.hwnd, uintptr(unsafe.Pointer(&rc)))
-	w := float32(rc.R)
+	winW := float32(rc.R)
 	h := float32(rc.B)
 	s := g.sc
 	pad := s(18)
-	lay := layout{w: w, h: h, rtl: rtl()}
+	// Responsive: content column capped and centered; the progress card
+	// absorbs extra height. Nothing stretches edge-to-edge fullscreen.
+	w := winW
+	if maxW := s(maxContentW); w > maxW {
+		w = maxW
+	}
+	lay := layout{w: w, h: h, rtl: rtl(), winW: winW, offX: (winW - w) / 2}
 	lay.dollY = s(16)
 	lay.dollSize = s(82)
 	lay.stateChipY = s(72)
@@ -1032,26 +1135,67 @@ func (g *guiState) layout() layout {
 	} else {
 		lay.updateRect = gdipRectF{w - pad - s(96), s(74), s(96), s(26)}
 	}
-	// Bottom-anchored: link row, footer sentence, verdict banner, then
-	// the progress card absorbs the remaining height so resizing reflows
-	// cleanly.
+	// Ping/Stop pills inside the switch row, next to the track. They are
+	// only drawn/hit-tested while the internal proxy switch is ON.
+	{
+		pillW, pillH := s(64), s(28)
+		pillY := lay.switchRect.Y + (lay.switchRect.H-pillH)/2
+		if lay.rtl {
+			lay.stopRect = gdipRectF{pad + s(14) + s(52) + s(8), pillY, pillW, pillH}
+			lay.pingRect = gdipRectF{lay.stopRect.X + pillW + s(8), pillY, pillW, pillH}
+		} else {
+			lay.pingRect = gdipRectF{w - pad - s(14) - s(52) - s(8) - pillW, pillY, pillW, pillH}
+			lay.stopRect = gdipRectF{lay.pingRect.X - s(8) - pillW, pillY, pillW, pillH}
+		}
+	}
+	// Bottom-anchored: link row + footer sentence fixed below the card;
+	// the verdict banner is the last item INSIDE the scrollable card.
 	lay.linkY = h - s(26)
 	lay.footerY = lay.linkY - s(22)
-	lay.verdictY = lay.footerY - s(56)
 	lw := (w - 2*pad) / float32(len(footerLinks))
 	for i := range footerLinks {
 		lay.linkRects[i] = gdipRectF{pad + float32(i)*lw, lay.linkY - s(2), lw, s(20)}
 	}
-	lay.cardH = lay.verdictY - s(14) - lay.cardY
-	if lay.cardH < s(240) {
-		lay.cardH = s(240)
+	lay.cardH = lay.footerY - s(10) - lay.cardY
+	if lay.cardH < s(200) {
+		lay.cardH = s(200)
 	}
-	lay.rowH = (lay.cardH - s(40)) / 9
-	if lay.rowH < s(21) {
-		lay.rowH = s(21)
+	// Fixed row height; long details wrap under the label instead of
+	// being truncated, and the card scrolls when content exceeds it.
+	lay.rowH = s(38)
+	lay.cardViewY = lay.cardY + s(30)
+	lay.cardViewH = lay.cardH - s(38)
+	g.mu.Lock()
+	nSteps := len(g.steps)
+	g.mu.Unlock()
+	lay.contentH = float32(nSteps)*lay.rowH + s(64) // rows + verdict banner
+	lay.maxScroll = lay.contentH - lay.cardViewH
+	if lay.maxScroll < 0 {
+		lay.maxScroll = 0
 	}
-	if lay.rowH > s(32) {
-		lay.rowH = s(32)
+	lay.verdictY = lay.cardViewY + float32(nSteps)*lay.rowH + s(8) // content space
+	// Scrollbar geometry (thumb inside the card edge).
+	lay.scrollBarX = w - pad - s(10)
+	if lay.rtl {
+		lay.scrollBarX = pad + s(4)
+	}
+	if lay.contentH > 0 {
+		lay.thumbH = lay.cardViewH * lay.cardViewH / lay.contentH
+	}
+	if lay.thumbH < s(36) {
+		lay.thumbH = s(36)
+	}
+	if lay.thumbH > lay.cardViewH {
+		lay.thumbH = lay.cardViewH
+	}
+	scroll := g.scrollY
+	if scroll > lay.maxScroll {
+		scroll = lay.maxScroll
+	}
+	if lay.maxScroll > 0 {
+		lay.thumbY = lay.cardViewY + (lay.cardViewH-lay.thumbH)*scroll/lay.maxScroll
+	} else {
+		lay.thumbY = lay.cardViewY
 	}
 	// Buttons: primary full width; grid 3x2; report full width below.
 	lay.btnRects[0] = gdipRectF{pad, lay.primaryY, w - 2*pad, s(50)}
@@ -1079,20 +1223,78 @@ func (g *guiState) layout() layout {
 
 // langAt reports whether the point is on the EN/فا language chip.
 func (g *guiState) langAt(x, y int32) bool {
-	r := g.layout().langRect
-	fx, fy := float32(x), float32(y)
+	lay := g.layout()
+	r := lay.langRect
+	fx, fy := float32(x)-lay.offX, float32(y)
 	return fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H
 }
 
 func (g *guiState) switchAt(x, y int32) bool {
-	r := g.layout().switchRect
-	fx, fy := float32(x), float32(y)
+	lay := g.layout()
+	r := lay.switchRect
+	fx, fy := float32(x)-lay.offX, float32(y)
+	if !internalProxyEnabled() {
+		return fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H
+	}
+	// Ping/Stop pills own their area; the rest of the row toggles.
+	if pointIn(fx, fy, lay.pingRect) || pointIn(fx, fy, lay.stopRect) {
+		return false
+	}
 	return fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H
 }
 
+func pointIn(fx, fy float32, r gdipRectF) bool {
+	return fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H
+}
+
+func (g *guiState) pingAt(x, y int32) bool {
+	if !internalProxyEnabled() {
+		return false
+	}
+	lay := g.layout()
+	return pointIn(float32(x)-lay.offX, float32(y), lay.pingRect)
+}
+
+func (g *guiState) stopAt(x, y int32) bool {
+	if !internalProxyEnabled() {
+		return false
+	}
+	lay := g.layout()
+	return pointIn(float32(x)-lay.offX, float32(y), lay.stopRect)
+}
+
+// clampScroll keeps the progress-card offset in range.
+func (g *guiState) clampScroll() {
+	lay := g.layout()
+	if g.scrollY > lay.maxScroll {
+		g.scrollY = lay.maxScroll
+	}
+	if g.scrollY < 0 {
+		g.scrollY = 0
+	}
+}
+
+// scrollToStep brings step i into the card viewport (auto-follow).
+func (g *guiState) scrollToStep(i int) {
+	lay := g.layout()
+	top := float32(i) * lay.rowH
+	if top < g.scrollY {
+		g.scrollY = top
+	} else if top+lay.rowH > g.scrollY+lay.cardViewH {
+		g.scrollY = top + lay.rowH - lay.cardViewH
+	}
+	g.clampScroll()
+}
+
+// scrollToBottom reveals the verdict banner at the end of the card.
+func (g *guiState) scrollToBottom() {
+	g.scrollY = g.layout().maxScroll
+}
+
 func (g *guiState) updateAt(x, y int32) bool {
-	r := g.layout().updateRect
-	fx, fy := float32(x), float32(y)
+	lay := g.layout()
+	r := lay.updateRect
+	fx, fy := float32(x)-lay.offX, float32(y)
 	return fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H
 }
 
@@ -1100,7 +1302,7 @@ func (g *guiState) updateAt(x, y int32) bool {
 // clickable while a job runs: they only open the browser.
 func (g *guiState) linkAt(x, y int32) int {
 	lay := g.layout()
-	fx, fy := float32(x), float32(y)
+	fx, fy := float32(x)-lay.offX, float32(y)
 	for i, r := range lay.linkRects {
 		if fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H {
 			return i
@@ -1117,7 +1319,7 @@ func (g *guiState) buttonAt(x, y int32) int {
 		return -1
 	}
 	lay := g.layout()
-	fx, fy := float32(x), float32(y)
+	fx, fy := float32(x)-lay.offX, float32(y)
 	for i, r := range lay.btnRects {
 		if fx >= r.X && fx < r.X+r.W && fy >= r.Y && fy < r.Y+r.H {
 			return i
@@ -1154,6 +1356,20 @@ func (g *guiState) paint(hdc uintptr) {
 	gdipSetSmoothing.Call(gr, smoothingAntiAlias)
 	gdipSetInterp.Call(gr, interpHighQuality)
 	gdipSetTextHint.Call(gr, textHintAntiAlias)
+	// Apply any auto-scroll requested by a job goroutine.
+	g.mu.Lock()
+	pending := g.pendingScrollStep
+	g.pendingScrollStep = -1
+	g.mu.Unlock()
+	if pending == -2 {
+		g.scrollToBottom()
+	} else if pending >= 0 {
+		g.scrollToStep(pending)
+	}
+	g.clampScroll()
+	if off := g.layout().offX; off > 0 {
+		gdipTranslate.Call(gr, f32(off), f32(0), 0)
+	}
 	g.drawScene(gr)
 	gdipDeleteGraphics.Call(gr)
 	procBitBlt.Call(hdc, 0, 0, uintptr(w), uintptr(h), g.memDC, 0, 0, srccopy)
@@ -1283,7 +1499,7 @@ func (g *guiState) drawScene(gr uintptr) {
 
 	// Background.
 	bg := solidBrush(cBg)
-	gdipFillRect.Call(gr, bg, f32(0), f32(0), f32(lay.w), f32(lay.h))
+	gdipFillRect.Call(gr, bg, f32(-lay.offX), f32(0), f32(lay.winW), f32(lay.h))
 	gdipDeleteBrush.Call(bg)
 
 	// Header: doll circle.
@@ -1501,8 +1717,22 @@ func (g *guiState) drawScene(gr uintptr) {
 		if lay.rtl {
 			subX = labelX + labelW - mainW - s(14) - subW
 		}
-		if subX >= labelX && subX+subW < r.X+r.W-s(8) {
+		if subX >= labelX && subX+subW < r.X+r.W-s(8) && !on {
 			g.text(gr, sub, "status", cMuted, gdipRectF{subX, r.Y, subW + s(4), r.H}, sfAlignNear, false)
+		}
+		if on {
+			for _, pill := range []struct {
+				rect  gdipRectF
+				label string
+			}{{lay.pingRect, S().BtnPing}, {lay.stopRect, S().BtnStop}} {
+				pb := solidBrush(cBtnHover)
+				g.fillRound(gr, pill.rect.X, pill.rect.Y, pill.rect.W, pill.rect.H, pill.rect.H/2, pb)
+				gdipDeleteBrush.Call(pb)
+				pp := penOf(cBtnHoverBdr, s(1.5))
+				g.strokeRound(gr, pill.rect.X, pill.rect.Y, pill.rect.W, pill.rect.H, pill.rect.H/2, pp)
+				gdipDeletePen.Call(pp)
+				g.text(gr, pill.label, "chip", cCoralText, pill.rect, sfAlignCenter, false)
+			}
 		}
 	}
 
@@ -1585,38 +1815,33 @@ func (g *guiState) drawScene(gr uintptr) {
 		}
 	}
 
-	// Progress card.
+	// Progress card: fixed viewport, scrollable content (rows + verdict
+	// banner as the last item). Nothing is truncated or removed; long
+	// details wrap under their label.
 	g.drawCard(gr, pad, lay.cardY, lay.w-2*pad, lay.cardH, s(15))
 	titleCardX := pad + s(14)
 	if lay.rtl {
 		titleCardX = lay.w - pad - s(14) - s(200)
 	}
 	g.text(gr, S().ProgressTitle, "cardTitle", cFaint, gdipRectF{titleCardX, lay.cardY + s(8), s(200), s(16)}, sfAlignNear, false)
-	rowY := lay.cardY + s(28)
+	// Clip to the viewport, then draw content shifted by the scroll offset.
+	gdipSetClipRect.Call(gr, f32(pad+s(2)), f32(lay.cardViewY), f32(lay.w-2*pad-s(4)), f32(lay.cardViewH), 0)
 	rowH := lay.rowH
-	if len(steps) > 0 {
-		avail := lay.cardH - s(36)
-		fit := avail / float32(len(steps))
-		if fit < rowH {
-			rowH = fit
-		}
-		if rowH < s(19) {
-			rowH = s(19)
-		}
-	}
 	for i, st := range steps {
-		y := rowY + float32(i)*rowH
+		y := lay.cardViewY + float32(i)*rowH - g.scrollY
+		if y+rowH < lay.cardViewY || y > lay.cardViewY+lay.cardViewH {
+			continue
+		}
 		if i > 0 {
 			sep := penOf(argb(255, 250, 240, 230), 1)
-			gdipDrawLine.Call(gr, sep, f32(pad+s(14)), f32(y-s(2)), f32(lay.w-pad-s(14)), f32(y-s(2)))
+			gdipDrawLine.Call(gr, sep, f32(pad+s(14)), f32(y-s(1)), f32(lay.w-pad-s(14)), f32(y-s(1)))
 			gdipDeletePen.Call(sep)
 		}
-		// Step icon.
 		cx := pad + s(14) + s(9.5)
 		if lay.rtl {
 			cx = lay.w - pad - s(14) - s(9.5)
 		}
-		cy := y + rowH/2
+		cy := y + s(14)
 		iconR := s(9.5)
 		switch st.state {
 		case stepOK:
@@ -1656,36 +1881,44 @@ func (g *guiState) drawScene(gr uintptr) {
 		if st.state == stepPending {
 			labelColor = cFaint
 		}
-		detailW := (lay.w - 2*pad - s(48)) * 0.48
-		if detailW < s(220) {
-			detailW = s(220)
-		}
-		labelMax := lay.w - 2*pad - s(40) - detailW - s(14)
-		label := g.fitText(gr, st.label, "step", labelMax)
-		labelX := pad + s(40)
-		detailX := lay.w - pad - s(14) - detailW
+		textX := pad + s(40)
+		textW := lay.w - 2*pad - s(40) - s(26)
 		if lay.rtl {
-			detailX = pad + s(14)
-			labelX = detailX + detailW + s(12)
+			textX = pad + s(26)
 		}
-		g.text(gr, label, "step", labelColor, gdipRectF{labelX, y, labelMax, rowH}, sfAlignNear, false)
+		g.text(gr, st.label, "step", labelColor, gdipRectF{textX, y + s(2), textW, s(20)}, sfAlignNear, false)
 		if st.detail != "" {
-			detail := g.fitText(gr, st.detail, "detail", detailW)
-			g.text(gr, detail, "detail", cMuted, gdipRectF{detailX, y, detailW, rowH}, sfAlignFar, false)
+			g.text(gr, st.detail, "detail", cMuted, gdipRectF{textX, y + s(20), textW, s(16)}, sfAlignNear, true)
 		}
 	}
-
-	// Verdict banner.
-	vBg, vText := cChipBg, cMuted
-	if verdictK == 1 {
-		vBg, vText = cVerdictGood, cVerdictGoodT
-	} else if verdictK == 2 {
-		vBg, vText = cVerdictBad, cVerdictBadT
+	// Verdict banner: last item inside the card flow.
+	{
+		vy := lay.verdictY - g.scrollY
+		vBg, vText := cChipBg, cMuted
+		if verdictK == 1 {
+			vBg, vText = cVerdictGood, cVerdictGoodT
+		} else if verdictK == 2 {
+			vBg, vText = cVerdictBad, cVerdictBadT
+		}
+		vb := solidBrush(vBg)
+		g.fillRound(gr, pad+s(10), vy, lay.w-2*pad-s(20), s(48), s(13), vb)
+		gdipDeleteBrush.Call(vb)
+		g.text(gr, verdict, "verdict", vText, gdipRectF{pad + s(24), vy, lay.w - 2*pad - s(48), s(48)}, sfAlignNear, true)
 	}
-	vb := solidBrush(vBg)
-	g.fillRound(gr, pad, lay.verdictY, lay.w-2*pad, s(44), s(15), vb)
-	gdipDeleteBrush.Call(vb)
-	g.text(gr, verdict, "verdict", vText, gdipRectF{pad + s(14), lay.verdictY, lay.w - 2*pad - s(28), s(44)}, sfAlignNear, true)
+	gdipResetClip.Call(gr)
+	// Slim rounded scrollbar, only when content overflows.
+	if lay.maxScroll > 0 {
+		track := solidBrush(cPendingBg)
+		g.fillRound(gr, lay.scrollBarX, lay.cardViewY, s(6), lay.cardViewH, s(3), track)
+		gdipDeleteBrush.Call(track)
+		thumbColor := cBtnHoverBdr
+		if g.scrollDrag {
+			thumbColor = cCoral1
+		}
+		thumb := solidBrush(thumbColor)
+		g.fillRound(gr, lay.scrollBarX, lay.thumbY, s(6), lay.thumbH, s(3), thumb)
+		gdipDeleteBrush.Call(thumb)
+	}
 
 	// Footer sentence, then the community link row.
 	g.text(gr, S().FooterNote, "footer", cFaint,
@@ -1793,6 +2026,9 @@ func (g *guiState) jobAutoFix() {
 	}
 	g.setVerdict(verdict, kind)
 	g.finishJob(success)
+	if success {
+		openWelcomeIfConfigured()
+	}
 }
 
 func (g *guiState) jobDoctor() {

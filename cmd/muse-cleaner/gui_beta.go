@@ -7,9 +7,14 @@ package main
 // loopback port, and dies with the app. No Roozaneh purchase prompt.
 
 import (
+	"context"
+	"crypto/tls"
 	"fmt"
+	"net/url"
 	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/dalroot/muse-cleaner/pkg/betaconfig"
@@ -25,6 +30,24 @@ var betaServer *internalproxy.Server
 var betaFenceApplied bool
 var betaEnvApplied bool
 
+// betaEnabled caches the persisted switch. The paint and hit-test paths
+// ask for it many times per frame; reading settings.json from disk there
+// was a measurable source of UI slowness.
+var betaEnabled atomic.Bool
+var betaEnabledOnce sync.Once
+
+// welcomeURL is the post-connection welcome page. It stays empty until
+// the real Roozaneh/Veiland page is supplied; no placeholder link ships.
+var welcomeURL = ""
+
+// openWelcomeIfConfigured opens the welcome page after a successful
+// connection, once a real URL is configured.
+func openWelcomeIfConfigured() {
+	if strings.TrimSpace(welcomeURL) != "" {
+		openURL(welcomeURL)
+	}
+}
+
 func markInternalProxyState(fenceApplied, envApplied bool) {
 	betaMu.Lock()
 	betaFenceApplied = fenceApplied
@@ -32,12 +55,17 @@ func markInternalProxyState(fenceApplied, envApplied bool) {
 	betaMu.Unlock()
 }
 
-// internalProxyEnabled reads the persisted switch.
+// internalProxyEnabled reads the cached switch (loaded from disk once).
 func internalProxyEnabled() bool {
-	return i18n.LoadSettings(filepath.Dir(runLogPath())).InternalProxy
+	betaEnabledOnce.Do(func() {
+		betaEnabled.Store(i18n.LoadSettings(filepath.Dir(runLogPath())).InternalProxy)
+	})
+	return betaEnabled.Load()
 }
 
 func setInternalProxyEnabled(on bool) {
+	_ = internalProxyEnabled() // ensure the once-load ran before we store
+	betaEnabled.Store(on)
 	dir := filepath.Dir(runLogPath())
 	st := i18n.LoadSettings(dir)
 	st.InternalProxy = on
@@ -45,6 +73,52 @@ func setInternalProxyEnabled(on bool) {
 	if !on {
 		stopInternalProxy()
 	}
+}
+
+// jobPing measures a real round trip through the internal proxy: SOCKS5
+// connect (remote DNS) plus a TLS handshake to muse.ai.
+func (g *guiState) jobPing() {
+	g.setVerdict(S().PingChecking, 0)
+	go func() {
+		urlStr, err := ensureInternalProxy()
+		if err != nil {
+			g.setVerdict(S().PingFailed, 2)
+			return
+		}
+		u, err := url.Parse(urlStr)
+		if err != nil {
+			g.setVerdict(S().PingFailed, 2)
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		start := time.Now()
+		conn, err := proxy.DialSOCKS5(ctx, u.Host, "muse.ai:443")
+		if err != nil {
+			g.setVerdict(S().PingFailed, 2)
+			return
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+		tlsConn := tls.Client(conn, &tls.Config{ServerName: "muse.ai", MinVersion: tls.VersionTLS12})
+		if err := tlsConn.HandshakeContext(ctx); err != nil {
+			g.setVerdict(S().PingFailed, 2)
+			return
+		}
+		ms := time.Since(start).Milliseconds()
+		g.setVerdict(fmt.Sprintf(S().PingResult, num(int(ms))), 1)
+	}()
+}
+
+// jobStop is the clean Stop button: close Muse, stop the core, clear the
+// WebView2 policy, remove the fence and restore env, switch OFF.
+func (g *guiState) jobStop() {
+	go func() {
+		setInternalProxyEnabled(false) // stops the core and restores state
+		g.setVerdict(S().Stopped, 1)
+		g.invalidateAll()
+		refreshStatusAsync()
+	}()
 }
 
 // ensureInternalProxy fetches the encrypted config (Worker, then Pages
