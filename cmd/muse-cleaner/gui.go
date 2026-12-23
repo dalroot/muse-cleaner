@@ -503,6 +503,9 @@ func runGUI() int {
 		return 0
 	}
 	procFreeConsole.Call()
+	// Self-heal any stale per-app WebView2 proxy policy left behind if a
+	// previous beta session crashed, was force-closed, or survived a reboot.
+	proxy.ClearWebView2PerAppProxy()
 	procSetDpiCtx.Call(dpiPerMonitorV2)
 	doneCOM := win32.InitCOMApartment()
 	defer doneCOM()

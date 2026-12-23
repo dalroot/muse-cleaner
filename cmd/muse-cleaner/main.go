@@ -323,6 +323,7 @@ func rollbackParts() []rollbackPart {
 }
 
 func runRollback() int {
+	proxy.ClearWebView2PerAppProxy()
 	code := 0
 	for _, p := range rollbackParts() {
 		if p.Err != nil {
@@ -911,10 +912,14 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 
 	run()
 	if tunMode {
+		proxy.ClearWebView2PerAppProxy()
 		ok("TUN mode: system proxy left untouched (tunnel captures traffic)")
 	} else if internalMode {
 		ok("internal proxy mode: system proxy and user env left untouched (per-process isolation)")
-	} else if err := proxy.ApplyProxySettings(proxyURL); err != nil {
+	} else if err := func() error {
+		proxy.ClearWebView2PerAppProxy()
+		return proxy.ApplyProxySettings(proxyURL)
+	}(); err != nil {
 		fail("atomic proxy apply failed and rolled back: %v", err)
 		return "NOT FIXED: proxy apply failed (rolled back).", err
 	}
