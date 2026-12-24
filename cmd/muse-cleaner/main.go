@@ -981,8 +981,9 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 		if regErr := proxy.RegisterLooseCopy(workDir, loc, origFullName); regErr != nil {
 			fail("register unpacked copy failed: %v", regErr)
 			if errors.Is(regErr, proxy.ErrDeveloperModeRequired) {
-				rep.Set(verdict.KeyGates, verdict.Fail, "Developer Mode is OFF — Store Muse was left untouched (never removed)")
-				return finish("NOT FIXED: Developer Mode is OFF. Your Store Muse install was kept safe and untouched.", regErr)
+				rep.Set(verdict.KeyGates, verdict.Fail, "Developer Mode is OFF — Store Muse was left untouched (never removed). Enable once, run AutoFix, then you may turn it back OFF.")
+				promptOpenDeveloperSettings()
+				return finish("NOT FIXED: Developer Mode is OFF. Turn it ON once (you can turn it back OFF right after AutoFix). Your Store Muse install was kept safe.", regErr)
 			}
 			rep.Set(verdict.KeyGates, verdict.Fail, "patched copy prepared but registration failed; store build not launched")
 			return finish("NOT FIXED: could not register unpacked copy; Muse not launched.", regErr)
