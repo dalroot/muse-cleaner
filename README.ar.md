@@ -26,13 +26,13 @@
 
 | | |
 |---|---|
-| **تنزيل مباشر (الواجهة الرسومية، الأحدث)** | [muse-cleaner-v0.7.0-gui.exe](https://github.com/dalroot/muse-cleaner/releases/latest/download/muse-cleaner-v0.7.0-gui.exe) |
+| **تنزيل مباشر (الواجهة الرسومية، الأحدث)** | [muse-cleaner-v0.8.1-gui.exe](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe) |
+| **مثبّت Muse 7.17 (دون اتصال / المتجر محجوب)** | [Facebook.Muse_7.17.0.0.msixbundle](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Facebook.Muse_7.17.0.0.msixbundle) |
+| **متطلب Windows App Runtime 2 (ثبّته قبل Muse)** | [Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix) |
 | **كل الإصدارات** | [github.com/dalroot/muse-cleaner/releases](https://github.com/dalroot/muse-cleaner/releases) |
 | **التحقق من التنزيل** | يرافق كل إصدار ملف `SHA256SUMS.txt`؛ والبنايات تحمل شهادة منشأ من GitHub |
 
-> الإصدار العام الأول يُنهى بعد آخر اختبار حي. وحتى ذلك الحين تشير الروابط
-> أعلاه إلى الإصدار القادم؛ تابع هذا المستودع أو
-> [قناة تلغرام](https://t.me/dallrep) للإعلان. البنايات الرسمية تُنتج
+> الإصدار المستقر الحالي هو **v0.8.1**. البنايات الرسمية تُنتج
 > **فقط** عبر GitHub Actions من هذا المصدر؛ لا تنزّل Muse Cleaner من أي
 > مكان آخر.
 
@@ -41,12 +41,12 @@
 بصمتها مجاميع الإصدار.
 
 
-### 🧪 الإصدار التجريبي: v0.8.0-beta.6 (الوكيل الداخلي)
+### 🌐 الوكيل الداخلي — الآن في الإصدار المستقر (v0.8.1)
 
-يتوفر إصدار تجريبي منفصل للاختبار: [Muse Cleaner v0.8.0-beta.6](https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.0-beta.6) — [تنزيل الواجهة الرسومية](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.0-beta.6/muse-cleaner-v0.8.0-beta.6-gui.exe).
+**الوكيل الداخلي** الذي اختُبر في سلسلة v0.8.0 التجريبية أصبح الآن جزءًا من الإصدار المستقر **v0.8.1** أعلاه: فعّل **Muse internal proxy** في التطبيق ثم اضغط **AutoFix + Launch Muse**، أو اتركه مغلقًا لاستخدام VPN/البروكسي المحلي الخاص بك (v2rayN، Clash، Hiddify، sing-box…).
 
-> [!WARNING]
-> هذا إصدار تجريبي (prerelease) منفصل عن الإصدار المستقر v0.7.0 أعلاه، الذي يبقى التنزيل الموصى به. يضيف الإصدار التجريبي **وكيلًا داخليًا** مدمجًا فلا يحتاج Muse إلى VPN منفصل: فعّل **Muse internal proxy** في التطبيق ثم اضغط **AutoFix + Launch Muse**.
+> [!NOTE]
+> حدود صادقة: قد لا تتصل المخارج المدمجة على كل شبكة؛ إن انتهت مهلة الوكيل الداخلي فاستخدم البروكسي المحلي الخاص بك. تسجيل النسخة المعدّلة ما زال يحتاج **Developer Mode** في ويندوز مرة واحدة — يتحقق v0.8.1 منه قبل لمس أي شيء، فلا يُحذف تثبيت Muse الحالي أبدًا عندما يكون مغلقًا، ويمكنك إغلاقه مجددًا بعد انتهاء AutoFix.
 
 ## ماذا يفعل؟
 
