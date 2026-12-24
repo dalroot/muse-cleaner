@@ -18,7 +18,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/dalroot/muse-cleaner/releases/latest/download/muse-cleaner-v0.7.0-gui.exe"><img src="https://img.shields.io/badge/Download_for_Windows_x64-ff6f61?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64"></a>
+  <a href="https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe"><img src="https://img.shields.io/badge/Download_for_Windows_x64-ff6f61?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64"></a>
   <a href="https://github.com/dalroot/muse-cleaner/releases"><img src="https://img.shields.io/badge/All_Releases-24292f?style=for-the-badge&logo=github&logoColor=white" alt="All Releases"></a>
 </p>
 
@@ -43,7 +43,9 @@
 
 | File | Link |
 |---|---|
-| <img src="https://img.shields.io/badge/-Windows%20x64%20GUI-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows"> | [muse-cleaner-v0.7.0-gui.exe](https://github.com/dalroot/muse-cleaner/releases/latest/download/muse-cleaner-v0.7.0-gui.exe) *(recommended, portable)* |
+| <img src="https://img.shields.io/badge/-Windows%20x64%20GUI-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows"> | [muse-cleaner-v0.8.1-gui.exe](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe) *(recommended, portable)* |
+| 🖥️ Muse 7.17 installer (offline / Store blocked) | [Facebook.Muse_7.17.0.0.msixbundle](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Facebook.Muse_7.17.0.0.msixbundle) |
+| 🧩 Windows App Runtime 2 (install before Muse) | [Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix) |
 | 📦 All Releases & Changelogs | [github.com/dalroot/muse-cleaner/releases](https://github.com/dalroot/muse-cleaner/releases) |
 | 🔐 Checksums & Provenance | `SHA256SUMS.txt` + GitHub Actions build attestation |
 
@@ -54,12 +56,12 @@
 > **Windows SmartScreen:** While builds are not yet Authenticode-signed, Windows may show *"Windows protected your PC"* on first run. Only click **More info → Run anyway** after matching the file's SHA-256 hash against `SHA256SUMS.txt`.
 
 
-### 🧪 Beta: v0.8.0-beta.6 (internal proxy)
+### 🌐 Internal proxy — now in the stable release (v0.8.1)
 
-A separate **prerelease beta** is available for testing: [Muse Cleaner v0.8.0-beta.6](https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.0-beta.6) — [download the GUI](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.0-beta.6/muse-cleaner-v0.8.0-beta.6-gui.exe).
+The **internal proxy** that was tested in the v0.8.0 beta series is now part of the stable **v0.8.1** release above: turn on **Muse internal proxy** in the app, then click **AutoFix + Launch Muse** — or leave it off to use your own local VPN/proxy (v2rayN, Clash, Hiddify, sing-box, …).
 
-> [!WARNING]
-> This is an experimental prerelease, separate from the stable v0.7.0 above, which remains the recommended download. The beta adds a built-in **internal proxy**, so Muse needs no separate VPN: turn on **Muse internal proxy** in the app, then click **AutoFix + Launch Muse**.
+> [!NOTE]
+> Honest limits: the built-in exits may not connect on every network; if the internal proxy times out, use your own local proxy instead. Registering the patched copy still needs Windows **Developer Mode** once — v0.8.1 checks it before touching anything, so your existing Store Muse install is **never removed** when Developer Mode is off, and you can turn Developer Mode back off after AutoFix finishes.
 
 ---
 
@@ -100,7 +102,7 @@ If any step fails, **everything rolls back automatically** and Muse is **never**
 - **Browser-only links.** Clicking footer links simply opens your default browser; the app never phones home for them.
 - **Never unfenced.** Muse launches only after all 7 firewall rules are installed and read-back verified.
 - **Atomic & reversible.** Snapshot → apply → read-back verify → automatic rollback on any mismatch.
-- **Version-gated patching.** Binary patches apply **only** to exact supported Muse builds (`6.27.0.0` and `6.36.100.0`; v0.7.0 patches 63 methods), with SHA-256 `.musebak` sidecar backups kept locally.
+- **Version-gated patching.** Binary patches apply **only** to verified supported Muse builds, with SHA-256 `.musebak` sidecar backups kept locally.
 - **Transparent CI builds.** Official binaries are compiled in the open via [GitHub Actions](.github/workflows/build.yml) with `SHA256SUMS.txt` and build provenance attestations.
 
 ---
