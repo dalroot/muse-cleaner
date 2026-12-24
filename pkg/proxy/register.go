@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -41,12 +42,22 @@ const (
 	storeProductID = "9PPFK9B2FP5M"
 )
 
+// ErrDeveloperModeRequired is returned when loose registration would require
+// Developer Mode, BEFORE touching or removing the Store Muse registration.
+var ErrDeveloperModeRequired = errors.New("developer mode required")
+
 // RegisterLooseCopy registers the unpacked copy under the dev identity
 // and migrates app data. origLoc/origFullName describe the currently
 // registered package (Store build or an earlier loose copy).
+//
+// Safety invariant (Issue #36): NEVER remove the Store registration unless
+// Windows Developer Mode is verified ON first.
 func RegisterLooseCopy(dir, origLoc, origFullName string) error {
 	if runtime.GOOS != "windows" {
 		return fmt.Errorf("loose registration is Windows-only")
+	}
+	if !IsDeveloperModeEnabled() {
+		return fmt.Errorf("%w: Developer Mode is OFF on this PC; refusing to remove Store Muse registration so your app stays safe. Your existing Muse install was left untouched", ErrDeveloperModeRequired)
 	}
 	manifest := filepath.Join(dir, "AppxManifest.xml")
 	if err := validatePackageManifest(manifest); err != nil {
@@ -65,6 +76,9 @@ func RegisterLooseCopy(dir, origLoc, origFullName string) error {
 		return err
 	}
 	if origFullName != "" && !strings.HasPrefix(origFullName, DevPackageName+"_") {
+		if !IsDeveloperModeEnabled() {
+			return fmt.Errorf("%w: Developer Mode turned OFF before Store removal; aborting safely", ErrDeveloperModeRequired)
+		}
 		if err := runPS("Remove-AppxPackage -Package '" + origFullName + "' -ErrorAction Stop"); err != nil {
 			return fmt.Errorf("remove store registration: %w", err)
 		}
