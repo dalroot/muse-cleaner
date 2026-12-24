@@ -1,45 +1,38 @@
-# Muse Cleaner 0.8.0-beta.1 — internal proxy beta
+# Internal proxy — from beta to stable v0.8.1 (historical note)
 
-Independent beta, separate from stable v0.7.0. Do not merge to `main`
-without Jasmab's explicit order.
+The internal proxy was developed and tested as the v0.8.0 beta series
+(separate prereleases, up to v0.8.0-beta.6). It shipped in the stable
+**v0.8.0** release and is part of the current stable **v0.8.1**:
+https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.1
 
-## What changed (additive only)
+This file is kept as a historical design note for that beta work. The
+old instruction "do not merge to `main`" no longer applies — the code
+is merged and released.
 
-- **Internal proxy switch** in the existing GUI (same layout/theme as the
-  approved preview). OFF = exact v0.7.0 behaviour (user's own VPN/proxy).
-  ON = isolated internal core.
+## What the beta added (now in stable)
+
+- **Internal proxy switch** in the existing GUI. OFF = the user's own
+  VPN/proxy. ON = isolated internal core.
 - **Isolated core** (`pkg/internalproxy`): minimal Shadowsocks AEAD client
   (chacha20-ietf-poly1305 / aes-256-gcm / aes-128-gcm) behind a SOCKS5
   listener on `127.0.0.1` ephemeral port. No TUN, no system proxy change
   by the core, no routes/DNS/registry changes, no admin for the core,
   loopback-only, dies with the app, `Stop` closes listener + connections.
-  Chosen over embedded sing-box to keep the binary small
-  (+~0.22 MB measured, see PR).
-- **Encrypted config** (`pkg/betaconfig`): no raw config in the app. The
-  app fetches an AES-256-GCM blob from the Worker
-  (`muse-ai.roozaneh.workers.dev/beta-config`), falls back to GitHub Pages
-  (`dalroot.github.io/muse-cleaner-site/beta/config.enc`), decrypts in
-  memory only, probes both US exits and picks the fastest healthy one.
-  Key is split/obfuscated in the binary — that raises extraction cost;
-  real revocation is rotating blob/key/exits server-side (no app update).
+- **Encrypted config**: no raw config in the app. The app fetches an
+  AES-256-GCM blob (Worker, then GitHub Pages fallback, then jsDelivr,
+  then local), decrypts in memory only, probes the exits and picks the
+  fastest healthy one. Real revocation is rotating blob/key/exits
+  server-side (no app update).
 - **Update button** (`pkg/updater`): compares with the latest GitHub
   release, downloads the GUI asset, verifies SHA-256 against the release
-  `SHA256SUMS`, swaps the exe (rename-aside, restore on failure) and
+  `SHA256SUMS.txt`, swaps the exe (rename-aside, restore on failure) and
   restarts. Any failure changes nothing.
-- No Roozaneh purchase prompt (Jasmab: not now).
 
-## Operator steps still required before public beta use
+## Honest limits (still true in v0.8.1)
 
-1. Pack the real exit config (never commit the plaintext):
-   `go run ./cmd/beta-config-pack plain.json config.enc`
-2. Upload `config.enc` to the Worker route above AND to the site repo at
-   `beta/config.enc` (Pages fallback). Same blob in both places.
-3. Live-test on a real Windows machine with the switch ON and OFF.
-
-## Integration points for Sofia's share
-
-- Core/config interfaces are `internalproxy.Exit`, `PickExit`, `Start`,
-  and `betaconfig.Fetch`. Swap or extend behind those without touching
-  the GUI.
-- AutoFix only consumes the resulting `socks5://127.0.0.1:<port>` URL;
-  fence/patcher code is untouched.
+- The built-in exits may not connect on every network; if the internal
+  proxy times out, use your own local proxy/VPN instead.
+- Registering the patched copy still needs Windows Developer Mode once.
+  Since v0.8.1 the app checks it **before** touching the existing Store
+  install, so Muse is never removed when Developer Mode is off
+  (issue #36).
