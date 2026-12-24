@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -18,7 +19,7 @@ import (
 	"github.com/dalroot/muse-cleaner/pkg/verdict"
 )
 
-const Version = "0.8.0"
+const Version = "0.8.1"
 
 func main() {
 	if len(os.Args) > 1 {
@@ -947,8 +948,8 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 	origFullName, loc, locErr := proxy.FindMusePackage()
 	if locErr != nil {
 		fail("Muse install location not found: %v", locErr)
-		rep.Set(verdict.KeyGates, verdict.Fail, "install location not found; gate patch not repaired")
-		return finish("NOT FIXED: Muse install not found; Muse not launched.", locErr)
+		rep.Set(verdict.KeyGates, verdict.Fail, "Muse is not installed — install Muse from the Microsoft Store and run AutoFix again")
+		return finish("NOT FIXED: Muse is not installed. Install it from Microsoft Store and try again.", locErr)
 	}
 	// Never write inside WindowsApps (Access is denied; the store owns
 	// those bytes). Prepare/reuse the cleaner's own unpacked copy,
@@ -979,6 +980,10 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 	if !strings.EqualFold(filepath.Clean(workDir), filepath.Clean(loc)) {
 		if regErr := proxy.RegisterLooseCopy(workDir, loc, origFullName); regErr != nil {
 			fail("register unpacked copy failed: %v", regErr)
+			if errors.Is(regErr, proxy.ErrDeveloperModeRequired) {
+				rep.Set(verdict.KeyGates, verdict.Fail, "Developer Mode is OFF — Store Muse was left untouched (never removed)")
+				return finish("NOT FIXED: Developer Mode is OFF. Your Store Muse install was kept safe and untouched.", regErr)
+			}
 			rep.Set(verdict.KeyGates, verdict.Fail, "patched copy prepared but registration failed; store build not launched")
 			return finish("NOT FIXED: could not register unpacked copy; Muse not launched.", regErr)
 		}
