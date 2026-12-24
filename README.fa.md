@@ -18,7 +18,7 @@
 </p>
 
 <p dir="ltr">
-  <a href="https://github.com/dalroot/muse-cleaner/releases/latest/download/muse-cleaner-v0.7.0-gui.exe"><img src="https://img.shields.io/badge/Download_for_Windows_x64-ff6f61?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64"></a>
+  <a href="https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe"><img src="https://img.shields.io/badge/Download_for_Windows_x64-ff6f61?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64"></a>
   <a href="https://github.com/dalroot/muse-cleaner/releases"><img src="https://img.shields.io/badge/All_Releases-24292f?style=for-the-badge&logo=github&logoColor=white" alt="All Releases"></a>
 </p>
 
@@ -45,7 +45,9 @@
 
 | فایل | لینک |
 |---|---|
-| <img src="https://img.shields.io/badge/-Windows%20x64%20GUI-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows"> | [muse-cleaner-v0.7.0-gui.exe](https://github.com/dalroot/muse-cleaner/releases/latest/download/muse-cleaner-v0.7.0-gui.exe) *(پیشنهادی، پرتابل)* |
+| <img src="https://img.shields.io/badge/-Windows%20x64%20GUI-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows"> | [muse-cleaner-v0.8.1-gui.exe](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe) *(پیشنهادی، پرتابل)* |
+| 🖥️ نصب‌کنندهٔ Muse 7.17 (آفلاین / استور بسته است) | [Facebook.Muse_7.17.0.0.msixbundle](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Facebook.Muse_7.17.0.0.msixbundle) |
+| 🧩 پیش‌نیاز Windows App Runtime 2 (قبل از Muse نصب کنید) | [Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix) |
 | 📦 همهٔ نسخه‌ها | [github.com/dalroot/muse-cleaner/releases](https://github.com/dalroot/muse-cleaner/releases) |
 | 🔐 تأیید اصالت | فایل `SHA256SUMS.txt` + گواهی ساخت GitHub Actions |
 
@@ -56,12 +58,12 @@
 > **هشدار Windows SmartScreen:** چون فایل فعلاً امضای دیجیتال تجاری ندارد، ممکن است در اجرای اول پنجرهٔ SmartScreen نمایش داده شود. فقط پس از تطبیق هش SHA-256 با فایل `SHA256SUMS.txt` گزینهٔ **More info → Run anyway** را بزنید.
 
 
-### 🧪 نسخهٔ بتا: v0.8.0-beta.6 (پروکسی داخلی)
+### 🌐 پروکسی داخلی — حالا در نسخهٔ پایدار (v0.8.1)
 
-نسخهٔ آزمایشی جداگانه برای تست منتشر شده است: [Muse Cleaner v0.8.0-beta.6](https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.0-beta.6) — [دانلود نسخهٔ گرافیکی](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.0-beta.6/muse-cleaner-v0.8.0-beta.6-gui.exe).
+**پروکسی داخلی** که در سری بتای v0.8.0 تست شد، حالا داخل نسخهٔ پایدار **v0.8.1** بالا است: کلید «پروکسی داخلی میوز» را روشن کنید و بعد **اصلاح خودکار + اجرای میوز** را بزنید؛ یا خاموش بگذارید تا از VPN/پروکسی خودتان استفاده شود (v2rayN، Clash، Hiddify، sing-box و مانند آن‌ها).
 
-> [!WARNING]
-> این نسخه prerelease و آزمایشی است و جدا از نسخهٔ پایدار v0.7.0 بالا قرار دارد؛ دانلود پیشنهادی همچنان نسخهٔ پایدار است. در بتا **پروکسی داخلی** داخل خود برنامه است و Muse به VPN جداگانه نیاز ندارد: کلید «پروکسی داخلی میوز» را روشن کنید و بعد **اصلاح خودکار + اجرای میوز** را بزنید.
+> [!NOTE]
+> محدودیت صادقانه: خروجی‌های داخلی ممکن است در بعضی شبکه‌ها وصل نشوند؛ اگر پروکسی داخلی تایم‌اوت داد، از پروکسی محلی خودتان استفاده کنید. برای ثبت کپی پچ‌شده هنوز یک بار **Developer Mode** ویندوز لازم است — v0.8.1 اول آن را بررسی می‌کند و وقتی خاموش باشد نصب فعلی Muse شما **هرگز حذف نمی‌شود**؛ بعد از تمام‌شدن AutoFix می‌توانید Developer Mode را دوباره خاموش کنید.
 
 ---
 
@@ -101,7 +103,7 @@
 - **لینک‌های فوتر فقط مرورگر را باز می‌کنند.**
 - **بدون وابستگی خارجی:** نوشته‌شده با Go خالص و APIهای استاندارد ویندوز.
 - **تغییرات اتمیک و قابل بازگشت:** Snapshot ← Apply ← Verify ← Rollback.
-- **پچ نسخه-محور:** پچ فقط روی نسخه‌های دقیق پشتیبانی‌شده (`6.27.0.0` و `6.36.100.0`؛ در v0.7.0 روی ۶۳ متد) همراه با بکاپ SHA-256 (`.musebak`).
+- **پچ نسخه-محور:** پچ فقط روی نسخه‌های تأییدشده و پشتیبانی‌شدهٔ Muse همراه با بکاپ SHA-256 (`.musebak`).
 
 ---
 
