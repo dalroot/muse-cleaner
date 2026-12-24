@@ -90,7 +90,13 @@ func lastElevatedLogLine() string {
 
 // forceTargets returns every executable to fence: all *.exe found by walking
 // the Muse install tree recursively (covers sandbox\x64\sandbox.exe and
-// runtimes) plus every side-by-side WebView2 runtime version.
+// runtimes). The shared WebView2 runtime (msedgewebview2.exe) is
+// deliberately NOT fenced: the same exe serves Teams, Outlook, widgets
+// and every other WebView2 app, and a per-path firewall rule cannot
+// tell Muse's instance from theirs — fencing it killed their internet
+// (P0-4). Muse's WebView2 is constrained by the per-app policy
+// (--proxy-server for Muse.Root.exe) and watched by the live audit,
+// which attributes WebView2 processes by parent PID.
 func forceTargets(installLoc string) []string {
 	seen := map[string]bool{}
 	var targets []string
@@ -107,9 +113,6 @@ func forceTargets(installLoc string) []string {
 		}
 		return nil
 	})
-	for _, exe := range WebView2RuntimeExes() {
-		add(exe)
-	}
 	sort.Strings(targets)
 	return targets
 }

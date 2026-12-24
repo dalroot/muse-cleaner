@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"flag"
 	"fmt"
 	"os"
@@ -13,14 +14,22 @@ import (
 	"github.com/dalroot/muse-cleaner/pkg/envsync"
 	"github.com/dalroot/muse-cleaner/pkg/patcher"
 	"github.com/dalroot/muse-cleaner/pkg/proxy"
+	"github.com/dalroot/muse-cleaner/pkg/report"
+	"github.com/dalroot/muse-cleaner/pkg/verdict"
 )
 
-const Version = "0.7.0"
+const Version = "0.8.0"
 
 func main() {
 	if len(os.Args) > 1 {
 		if strings.EqualFold(os.Args[1], "gui") {
-			os.Exit(runGUI())
+			// `gui autofix`: open the GUI and run AutoFix once, so the
+			// internal core stays alive in the GUI process (a CLI
+			// AutoFix core dies with the CLI). Used for scripted /
+			// remote launch where clicking is not possible.
+			auto := len(os.Args) > 2 && strings.EqualFold(os.Args[2], "autofix")
+			waitMutex := len(os.Args) > 2 && strings.EqualFold(os.Args[2], "updated")
+			os.Exit(runGUI(auto, waitMutex))
 		}
 		// GUI-subsystem builds have no console of their own; attach to the
 		// parent terminal so CLI/TUI output is visible when launched from one.
@@ -35,7 +44,7 @@ func main() {
 	if hasConsole() {
 		os.Exit(runTUI())
 	}
-	os.Exit(runGUI())
+	os.Exit(runGUI(false, false))
 }
 
 func runCLI(cmd string, args []string) int {
@@ -61,11 +70,18 @@ func runCLI(cmd string, args []string) int {
 	case "report", "troubleshoot":
 		return runReportCommand(args)
 	case "autofix":
-		verdict, err := runAutoFix(cliProgress)
+		if len(args) > 0 {
+			fmt.Fprintf(os.Stderr, "autofix: unknown argument %q\n", args[0])
+			return 2
+		}
+		rep, err := runAutoFix(cliProgress, false)
 		fmt.Println("\n=== AutoFix verdict ===")
-		fmt.Println(verdict)
+		fmt.Println(renderAutoFixVerdictEN(rep))
 		if err != nil {
 			fmt.Println("AutoFix stopped:", err)
+			return 1
+		}
+		if !rep.Green() {
 			return 1
 		}
 		return 0
@@ -78,6 +94,7 @@ func runCLI(cmd string, args []string) int {
 		deep := fs.Bool("deep", false, "full factory/account reset")
 		dryRun := fs.Bool("dry-run", false, "preview files to clean without deleting")
 		noBackup := fs.Bool("no-backup", false, "skip backup before session/deep clean")
+		yes := fs.Bool("yes", false, "confirm session/deep clean without prompting (destroys the login session)")
 		if err := fs.Parse(args); err != nil {
 			return 2
 		}
@@ -86,6 +103,24 @@ func runCLI(cmd string, args []string) int {
 			mode = cleaner.ModeDeep
 		} else if *session {
 			mode = cleaner.ModeSession
+		}
+		if mode != cleaner.ModeCache && !*dryRun && !*yes {
+			// Session/deep clean destroys the login session; a
+			// carrying session may not come back. Confirm first,
+			// and name the backup/restore path before deleting.
+			fmt.Println("WARNING: this closes Muse and deletes its login/session state (cookies, tokens, auth files).")
+			fmt.Println("You will have to sign in again, and a session that was carrying your admission may not come back.")
+			if *noBackup {
+				fmt.Println("WARNING: --no-backup is set: NO restore point will be written.")
+			} else {
+				fmt.Println("A full backup is written first; restore it with: muse-cleaner clean restore")
+			}
+			fmt.Print("Type yes to continue: ")
+			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+			if !strings.EqualFold(strings.TrimSpace(line), "yes") {
+				fmt.Println("Clean cancelled; nothing was deleted.")
+				return 1
+			}
 		}
 		res, err := cleaner.SurgicalClean(cleaner.CleanOptions{Mode: mode, Backup: !*noBackup, DryRun: *dryRun})
 		if err != nil {
@@ -135,9 +170,27 @@ func runCLI(cmd string, args []string) int {
 			}
 			fmt.Println("[OK] Exit guard: proxied exit verified in a launched market.")
 		}
+		launchLocale := ""
+		if !*dryRun {
+			var geo *envsync.GeoProfile
+			var geoErr error
+			if proxyURL != "" {
+				geo, geoErr = envsync.DetectExitGeo(proxyURL)
+			} else {
+				geo, geoErr = envsync.DetectExitGeoDirect()
+			}
+			if geoErr != nil || geo == nil || geo.Locale == "" {
+				fmt.Fprintf(os.Stderr, "launch refused: cannot resolve exit locale for WebView2 --lang: %v\n", geoErr)
+				return 1
+			}
+			launchLocale = geo.Locale
+		}
 		if *syncEnv && proxyURL != "" {
 			if code := runEnvSync(proxyURL, *dryRun); code != 0 {
-				fmt.Println("Warning: env sync failed; continuing launch.")
+				// Fail-closed: launching with unsynced globalization
+				// would leak the real region/language hint.
+				fmt.Fprintln(os.Stderr, "launch refused: env sync failed (rolled back).")
+				return 1
 			}
 		}
 		if *force && !*dryRun {
@@ -150,7 +203,7 @@ func runCLI(cmd string, args []string) int {
 				fmt.Printf("[OK] Firewall rule: %s\n", r)
 			}
 		}
-		res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL, DryRun: *dryRun})
+		res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL, DryRun: *dryRun, Locale: launchLocale})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "launch error: %v\n", err)
 			return 1
@@ -191,7 +244,7 @@ func runCLI(cmd string, args []string) int {
 		fs := flag.NewFlagSet("patch", flag.ContinueOnError)
 		dir := fs.String("dir", `c:\anti\muse-cleaner\work\unpacked`, "unpacked Muse directory")
 		dryRun := fs.Bool("dry-run", false, "preview IL patches without modifying files")
-		force := fs.Bool("force", false, "patch even when package version differs from evidence")
+		force := fs.Bool("force", false, "legacy flag: version no longer gates patching; never overrides missing/ambiguous Analyze gates")
 		if err := fs.Parse(args); err != nil {
 			return 2
 		}
@@ -209,9 +262,14 @@ func runCLI(cmd string, args []string) int {
 			return 1
 		}
 		fmt.Printf("TargetDir: %s\n", rep.TargetDir)
-		fmt.Printf("Methods patched: %d (dryRun=%v)\n", rep.MethodsCount, rep.DryRun)
+		fmt.Printf("Muse version: %s (evidence version: %v; version does not gate patching, Analyze does)\n", rep.PackageVersion, rep.EvidenceVersion)
+		fmt.Printf("Gates accounted: %d (applied=%d already=%d dryRun=%v)\n", rep.MethodsCount, rep.AppliedCount, rep.AlreadyCount, rep.DryRun)
 		for _, f := range rep.FilesPatched {
 			fmt.Printf("  [OK] %s\n", f)
+		}
+		if pres := patcher.CheckRegionRefusalPresenterDir(*dir); pres.State == patcher.PresenterSuppressed {
+			fmt.Printf("WARNING: %s\n", pres.Detail)
+			return 1
 		}
 		return 0
 	case "restore":
@@ -363,11 +421,20 @@ func pollAudit(port int, timeout time.Duration) *proxy.VerifyReport {
 	for {
 		rep, err := proxy.VerifyConnections(port)
 		if err == nil {
+			// Bypass/UDP evidence accumulates across snapshots: a
+			// direct socket seen once is not erased by a later clean
+			// snapshot (P1-23).
+			if last != nil {
+				rep.Bypass = append(rep.Bypass, last.Bypass...)
+				rep.UDP = append(rep.UDP, last.UDP...)
+			}
 			last = rep
 			if len(rep.Proxied) > 0 || len(rep.Bypass) > 0 {
 				// One more snapshot after a short settle to catch stragglers.
 				time.Sleep(800 * time.Millisecond)
 				if rep2, err2 := proxy.VerifyConnections(port); err2 == nil {
+					rep2.Bypass = append(rep2.Bypass, rep.Bypass...)
+					rep2.UDP = append(rep2.UDP, rep.UDP...)
 					return rep2
 				}
 				return rep
@@ -659,6 +726,7 @@ type stepEvent struct {
 
 var autoFixSteps = []string{
 	"Step 0: close Muse and verify exit",
+	"Repair gate patch (atomic)",
 	"Detect local proxy",
 	"Doctor: Muse package and endpoints",
 	"Exit guard: launched-market exit",
@@ -760,7 +828,11 @@ func exitGuard(proxyURL string) error {
 	return nil
 }
 
-func runAutoFix(progress func(stepEvent)) (string, error) {
+// runAutoFix: allowInternal is true only from the GUI, whose process
+// keeps the internal core alive. From CLI/TUI the core would die with
+// the process and leave Muse pointed at a dead port behind the fence
+// (P0-2), so internal mode is refused there before anything changes.
+func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, error) {
 	if progress == nil {
 		progress = func(stepEvent) {}
 	}
@@ -771,6 +843,36 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 		progress(stepEvent{Index: step, Total: total, Label: autoFixSteps[step-1], State: "run"})
 	}
 	logRunLine("=== AutoFix run, Muse Cleaner v%s ===", Version)
+	reconcileStaleInternalState()
+	// Multi-section verdict: every return goes through finish so the
+	// headline always carries connection/gates/environment/fence
+	// evidence plus admission=unknown. Green is Report.Green() only.
+	rep := verdict.New("")
+	finish := func(headline string, err error) (verdict.Report, error) {
+		rep.Headline = headline
+		rendered := renderAutoFixVerdictEN(rep)
+		logRunLine("verdict: %s", strings.ReplaceAll(rendered, "\n", " | "))
+		if err != nil || !rep.Green() {
+			errText := headline
+			if err != nil && err.Error() != "" {
+				errText = err.Error()
+			}
+			connMode := "local_proxy"
+			if internalProxyEnabled() {
+				connMode = "internal"
+			} else if strings.Contains(strings.ToLower(headline), "tun") {
+				connMode = "tunnel"
+			}
+			promptAndSubmitReport(report.ErrorReport{
+				CleanerVersion: Version,
+				Stage:          "autofix",
+				ReasonCategory: report.ClassifyReason(errText + " " + rendered),
+				ConnectionMode: connMode,
+				ErrorText:      errText,
+			})
+		}
+		return rep, err
+	}
 	ok := func(format string, args ...any) {
 		d := fmt.Sprintf(format, args...)
 		logRunLine("[%d/%d] %s OK: %s", step, total, autoFixSteps[step-1], d)
@@ -793,6 +895,7 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	var proxyApplied, fenceApplied, envApplied bool
 	rollback := func() {
 		if envApplied {
+			rep.Set(verdict.KeyEnv, verdict.Unknown, "rolled back: timezone/locale/GeoID restored to pre-AutoFix values")
 			if err := envsync.RestoreEnvSettings(); err != nil {
 				info("rollback: timezone/locale restore failed: %v", err)
 			} else {
@@ -801,6 +904,7 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 			envApplied = false
 		}
 		if fenceApplied {
+			rep.Set(verdict.KeyFence, verdict.Fail, "fence removed by rollback; Muse is not left fenced")
 			if _, err := proxy.ForceProxyOff(); err != nil {
 				info("rollback: firewall fence removal failed: %v", err)
 			} else {
@@ -820,24 +924,114 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 		}
 	}
 
+	if internalProxyEnabled() && !allowInternal {
+		rep.Set(verdict.KeyConnection, verdict.Fail, "internal proxy mode requires the GUI (the core must stay alive in the GUI process)")
+		return finish("NOT FIXED: internal proxy is ON; run AutoFix from the GUI (muse-cleaner gui autofix), or switch the internal proxy off to use your own VPN from the CLI.", fmt.Errorf("internal proxy mode requires GUI"))
+	}
+
 	run()
 	if !closeMuseAndVerify() {
 		fail("Muse is still running after close attempt; refusing to change proxy/firewall/env under a live unfenced Muse")
-		return "NOT FIXED: Muse would not close.", fmt.Errorf("Muse still running")
+		return finish("NOT FIXED: Muse would not close.", fmt.Errorf("Muse still running"))
 	}
 	ok("Muse closed and exit verified before any state change")
 
+	// One-click gate repair: the user never runs Restore/Patch by hand.
+	// A legacy-wrong install (old patch set: wrong nullable IL,
+	// suppressed presenter) is detected, restored from its verified
+	// backups and re-patched 60/60 inside this step, atomically, with
+	// overall rollback to the exact pre-AutoFix bytes on any failure.
+	// Fail-closed: if the gates cannot reach the verified patched
+	// state, Muse is not launched and nothing reads green.
 	run()
-	detected := proxy.DetectLocalProxies(250 * time.Millisecond)
+	origFullName, loc, locErr := proxy.FindMusePackage()
+	if locErr != nil {
+		fail("Muse install location not found: %v", locErr)
+		rep.Set(verdict.KeyGates, verdict.Fail, "install location not found; gate patch not repaired")
+		return finish("NOT FIXED: Muse install not found; Muse not launched.", locErr)
+	}
+	// Never write inside WindowsApps (Access is denied; the store owns
+	// those bytes). Prepare/reuse the cleaner's own unpacked copy,
+	// patch that, and register it loose so launch runs the copy.
+	workRoot, wrErr := patcher.WorkRoot()
+	if wrErr != nil {
+		fail("work root unavailable: %v", wrErr)
+		rep.Set(verdict.KeyGates, verdict.Fail, "work root unavailable; gate patch not repaired")
+		return finish("NOT FIXED: work root unavailable; Muse not launched.", wrErr)
+	}
+	workDir, copied, prepErr := patcher.PrepareWorkDir(loc, workRoot)
+	if prepErr != nil {
+		fail("prepare unpacked copy failed: %v", prepErr)
+		rep.Set(verdict.KeyGates, verdict.Fail, prepErr.Error())
+		return finish("NOT FIXED: could not prepare unpacked copy (WindowsApps untouched); Muse not launched.", prepErr)
+	}
+	if copied {
+		info("copied Muse out of WindowsApps to %s (hash-verified)", workDir)
+	}
+	ens, ensErr := patcher.EnsurePatchedDir(workDir)
+	if ensErr != nil {
+		fail("gate repair failed and rolled back: %v", ensErr)
+		rep.Set(verdict.KeyGates, verdict.Fail, ensErr.Error())
+		return finish("NOT FIXED: gate patch could not be repaired (rolled back); Muse not launched.", ensErr)
+	}
+	ok("gates %s: %s", ens.Action, ens.Detail)
+	rep.Set(verdict.KeyGates, verdict.OK, ens.Detail)
+	if !strings.EqualFold(filepath.Clean(workDir), filepath.Clean(loc)) {
+		if regErr := proxy.RegisterLooseCopy(workDir, loc, origFullName); regErr != nil {
+			fail("register unpacked copy failed: %v", regErr)
+			rep.Set(verdict.KeyGates, verdict.Fail, "patched copy prepared but registration failed; store build not launched")
+			return finish("NOT FIXED: could not register unpacked copy; Muse not launched.", regErr)
+		}
+		ok("registered unpacked copy %s; launch will run the patched copy", workDir)
+	}
+
+	run()
 	tunMode := false
+	internalMode := false
 	proxyURL := ""
-	if len(detected) == 0 {
+	if internalProxyEnabled() {
+		// Beta internal core: isolated loopback SOCKS5, config fetched
+		// encrypted, both exits probed. Failure here changes nothing on
+		// the system; the user can switch it off and use their own VPN.
+		url, err := ensureInternalProxy()
+		if err != nil {
+			fail("internal proxy unavailable: %v", err)
+			rep.Set(verdict.KeyConnection, verdict.Fail, "internal proxy unavailable")
+			return finish("NOT FIXED: internal proxy unavailable; switch it off to use your own VPN.", fmt.Errorf("internal proxy: %w", err))
+		}
+		proxyURL = url
+		internalMode = true
+		ok("internal proxy %s (isolated core, per-process only)", proxyURL)
+	}
+	detected := proxy.DetectLocalProxies(250 * time.Millisecond)
+	if proxyURL != "" {
+		// Internal core chosen; skip local detection/TUN branches.
+	} else if tuns := proxy.DetectTUNAdapters(); len(tuns) > 0 {
+		// Respect an active tunnel VPN (Proton/Windscribe/Nord/
+		// WireGuard/OpenVPN/sing-box TUN...): if its exit already
+		// verifies in a launched market, use TUN mode and touch
+		// neither system proxy, env nor routes. Otherwise fall back
+		// to the detected local proxy (V2Ray-family clients).
+		if geo, err := envsync.DetectExitGeoDirect(); err == nil && envsync.IsLaunchedMarket(geo.CountryCode) {
+			tunMode = true
+			ok("active tunnel %s respected; exit %s (%s) verified, system proxy/routes untouched", tuns[0].Name, geo.IP, geo.CountryCode)
+		} else if len(detected) == 0 {
+			fail("tunnel %s present but its exit is not a verified launched market and no local proxy was found", tuns[0].Name)
+			rep.Set(verdict.KeyConnection, verdict.Fail, "tunnel exit not in a launched market; no local proxy")
+			return finish("NOT FIXED: tunnel exit is not a launched Muse market; change the VPN server country first.", fmt.Errorf("unlaunched tunnel exit"))
+		} else {
+			info("tunnel %s present but exit not verified launched; using detected local proxy instead", tuns[0].Name)
+			proxyURL = detected[0].URL()
+			ok("proxy %s (%s, via %s)", proxyURL, detected[0].Label, detected[0].Source)
+		}
+	} else if len(detected) == 0 {
 		if tuns := proxy.DetectTUNAdapters(); len(tuns) > 0 {
 			tunMode = true
 			ok("no local proxy; TUN VPN adapter %s detected (route-level capture)", tuns[0].Name)
 		} else {
 			fail("no working local proxy from any client and no TUN VPN adapter; start your VPN/proxy client and run AutoFix again")
-			return "NOT FIXED: no VPN/proxy detected.", fmt.Errorf("no vpn/proxy")
+			rep.Set(verdict.KeyConnection, verdict.Fail, "no working local proxy and no TUN VPN adapter")
+			return finish("NOT FIXED: no VPN/proxy detected.", fmt.Errorf("no vpn/proxy"))
 		}
 	} else {
 		proxyURL = detected[0].URL()
@@ -845,13 +1039,13 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	}
 
 	run()
-	rep := doctor.Run(true, false)
-	if rep.Package.PackageFullName == "" {
+	docRep := doctor.Run(true, false)
+	if docRep.Package.PackageFullName == "" {
 		fail("Muse package not found; install Muse first")
-		return "NOT FIXED: Muse package missing.", fmt.Errorf("Muse package missing")
+		return finish("NOT FIXED: Muse package missing.", fmt.Errorf("Muse package missing"))
 	}
-	ok("package %s (Status %s)", rep.Package.PackageFullName, rep.Package.Status)
-	for _, ep := range rep.EndpointResults {
+	ok("package %s (Status %s)", docRep.Package.PackageFullName, docRep.Package.Status)
+	for _, ep := range docRep.EndpointResults {
 		switch {
 		case ep.Class == "skipped":
 			info("%s -> skipped (%s)", ep.URL, ep.Note)
@@ -865,8 +1059,8 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 			ok("%s -> HTTP %d", ep.URL, ep.StatusCode)
 		}
 	}
-	if rep.FunnelState != "" {
-		info("VM lease funnel: %s", rep.FunnelState)
+	if docRep.FunnelState != "" {
+		info("VM lease funnel: %s", docRep.FunnelState)
 	}
 
 	run()
@@ -879,28 +1073,36 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	}
 	if err != nil {
 		fail("proxied exit lookup failed: %v", err)
-		return "NOT FIXED: cannot verify proxied exit; Muse not launched.", fmt.Errorf("exit lookup: %w", err)
+		rep.Set(verdict.KeyConnection, verdict.Fail, "proxied exit could not be verified")
+		return finish("NOT FIXED: cannot verify proxied exit; Muse not launched.", fmt.Errorf("exit lookup: %w", err))
 	}
 	if !envsync.IsLaunchedMarket(geo.CountryCode) {
 		fail("exit country %s is not a launched Muse market (allowlist %s); refusing to launch Muse behind it", geo.CountryCode, envsync.AllowlistDate)
-		return "NOT FIXED: VPN exit is not a launched Muse market; change the VPN server country first.", fmt.Errorf("unlaunched exit %s", geo.CountryCode)
+		rep.Set(verdict.KeyConnection, verdict.Fail, fmt.Sprintf("exit country %s is not a launched Muse market", geo.CountryCode))
+		return finish("NOT FIXED: VPN exit is not a launched Muse market; change the VPN server country first.", fmt.Errorf("unlaunched exit %s", geo.CountryCode))
 	}
 	if !tunMode {
 		if err := envsync.ProbeMetaThroughProxy(proxyURL); err != nil {
 			fail("split-tunnel check failed: %v", err)
-			return "NOT FIXED: Meta unreachable through the proxy; Muse not launched.", err
+			rep.Set(verdict.KeyConnection, verdict.Fail, "Meta unreachable through the proxy (split tunnel)")
+			return finish("NOT FIXED: Meta unreachable through the proxy; Muse not launched.", err)
 		}
 	}
 	ok("exit %s (%s / %s, source %s, consensus %v); Meta reachable through the proxy", geo.IP, geo.Country, geo.CountryCode, geo.Source, geo.Consensus)
+	// Provisional: exit verified, live audit still pending. Only the
+	// audit at the end may turn connection OK.
+	rep.Set(verdict.KeyConnection, verdict.Unknown, fmt.Sprintf("exit %s (%s) verified in a launched market; live connection audit pending", geo.IP, geo.CountryCode))
 
 	run()
 	if tunMode {
 		ok("TUN mode: system proxy left untouched (tunnel captures traffic)")
+	} else if internalMode {
+		ok("internal proxy mode: system proxy and user env left untouched (per-process isolation)")
 	} else if err := proxy.ApplyProxySettings(proxyURL); err != nil {
 		fail("atomic proxy apply failed and rolled back: %v", err)
-		return "NOT FIXED: proxy apply failed (rolled back).", err
+		return finish("NOT FIXED: proxy apply failed (rolled back).", err)
 	}
-	if !tunMode {
+	if !tunMode && !internalMode {
 		proxyApplied = true
 		ok("system proxy + user env applied and read-back verified")
 	}
@@ -908,6 +1110,7 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	run()
 	if tunMode {
 		ok("TUN mode: firewall fence skipped (no local proxy port to fence to)")
+		rep.Set(verdict.KeyFence, verdict.NotApplicable, "TUN mode: tunnel captures traffic at the route level; no local proxy port to fence to")
 	}
 	rules, err := func() ([]string, error) {
 		if tunMode {
@@ -917,8 +1120,9 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	}()
 	if err != nil {
 		fail("firewall fence failed and rolled back: %v", err)
+		rep.Set(verdict.KeyFence, verdict.Fail, "firewall fence could not be applied")
 		rollback()
-		return "NOT FIXED: firewall fence failed; Muse NOT launched unfenced.", err
+		return finish("NOT FIXED: firewall fence failed; Muse NOT launched unfenced.", err)
 	}
 	if !tunMode {
 		fenceApplied = true
@@ -926,75 +1130,139 @@ func runAutoFix(progress func(stepEvent)) (string, error) {
 	if !tunMode {
 		if err := proxy.VerifyForceProxy(""); err != nil {
 			fail("fence verification failed: %v", err)
+			rep.Set(verdict.KeyFence, verdict.Fail, "firewall fence verification failed")
 			rollback()
-			return "NOT FIXED: fence verification failed; Muse NOT launched unfenced.", err
+			return finish("NOT FIXED: fence verification failed; Muse NOT launched unfenced.", err)
 		}
 		ok("%d firewall rules active and verified (IPv4+IPv6, TCP+UDP)", len(rules))
+		rep.Set(verdict.KeyFence, verdict.OK, fmt.Sprintf("%d firewall rules active and verified (IPv4+IPv6, TCP+UDP)", len(rules)))
 	}
 
 	run()
 	if err := envsync.ApplyEnvSettings(geo); err != nil {
 		fail("env sync failed and rolled back: %v", err)
+		rep.Set(verdict.KeyEnv, verdict.Fail, "timezone/locale/GeoID sync failed and rolled back")
 		rollback()
-		return "NOT FIXED: timezone/locale sync failed (rolled back).", err
+		return finish("NOT FIXED: timezone/locale sync failed (rolled back).", err)
 	}
 	envApplied = true
+	markInternalProxyState(fenceApplied, envApplied)
 	ok("timezone -> %s, locale -> %s, GeoID -> %d", geo.WindowsTimezone, geo.Locale, geo.GeoID)
+	rep.Set(verdict.KeyEnv, verdict.OK, fmt.Sprintf("timezone %s, locale %s, GeoID %d (read-back verified)", geo.WindowsTimezone, geo.Locale, geo.GeoID))
 
 	run()
 	if !closeMuseAndVerify() {
 		fail("Muse reappeared and would not close before relaunch")
 		rollback()
-		return "NOT FIXED: Muse would not close for relaunch.", fmt.Errorf("Muse still running")
+		return finish("NOT FIXED: Muse would not close for relaunch.", fmt.Errorf("Muse still running"))
 	}
 	ok("Muse closed (full process tree, exit verified)")
-	res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL})
+	res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL, PerProcess: internalMode, Locale: geo.Locale})
 	if err != nil {
 		fail("launch: %v", err)
 		rollback()
-		return "NOT FIXED: launch failed.", err
+		return finish("NOT FIXED: launch failed.", err)
 	}
 	_ = res
 	ok("Muse launched")
 
 	run()
-	if tunMode {
-		if geo2, err := envsync.DetectExitGeoDirect(); err == nil {
-			ok("TUN exit %s (%s / %s)", geo2.IP, geo2.Country, geo2.CountryCode)
+	// Re-guard the exit after launch (P1-23): a rotated/unlaunched
+	// exit or a failed lookup is a failure, not a silent pass.
+	{
+		var geo2 *envsync.GeoProfile
+		var geoErr error
+		if tunMode {
+			geo2, geoErr = envsync.DetectExitGeoDirect()
+		} else {
+			geo2, geoErr = envsync.DetectExitGeo(proxyURL)
 		}
-	} else if geo2, err := envsync.DetectExitGeo(proxyURL); err == nil {
-		ok("proxied exit %s (%s / %s)", geo2.IP, geo2.Country, geo2.CountryCode)
+		if geoErr != nil {
+			fail("post-launch exit re-check failed: %v; closing Muse", geoErr)
+			rep.Set(verdict.KeyConnection, verdict.Fail, "post-launch exit could not be re-verified")
+			closeMuseAndVerify()
+			rollback()
+			return finish("NOT FIXED: exit changed or became unverifiable after launch; Muse closed.", geoErr)
+		}
+		if !envsync.IsLaunchedMarket(geo2.CountryCode) {
+			fail("post-launch exit country %s is not a launched market; closing Muse", geo2.CountryCode)
+			rep.Set(verdict.KeyConnection, verdict.Fail, fmt.Sprintf("post-launch exit country %s is not a launched Muse market", geo2.CountryCode))
+			closeMuseAndVerify()
+			rollback()
+			return finish("NOT FIXED: exit rotated to an unlaunched market after launch; Muse closed.", fmt.Errorf("unlaunched exit %s", geo2.CountryCode))
+		}
+		ok("exit re-verified %s (%s / %s)", geo2.IP, geo2.Country, geo2.CountryCode)
 	}
 	audit := pollAudit(proxyPortFromURL(proxyURL), 20*time.Second)
 	if audit == nil {
 		fail("connection audit failed; closing Muse rather than leaving it unverified")
+		rep.Set(verdict.KeyConnection, verdict.Fail, "live connection audit failed")
 		closeMuseAndVerify()
 		rollback()
-		return "NOT FIXED: audit failed; Muse closed.", fmt.Errorf("audit failed")
+		return finish("NOT FIXED: audit failed; Muse closed.", fmt.Errorf("audit failed"))
 	}
 	for _, line := range strings.Split(strings.TrimSpace(proxy.FormatVerifyReport(audit)), "\n") {
 		info("%s", line)
 	}
+	// Gates section: Analyze, not a known version, and not connection
+	// evidence alone. A Muse update that dropped the patch (or whose
+	// gates no longer match) must not read green. The region-refusal
+	// presenter is part of this section: a legacy-suppressed presenter
+	// is a hidden dead end, so it blocks green with its exact remedy.
 	if loc, err := proxy.FindMuseInstallLocation(); err == nil {
-		if patcher.IsUnpackedPatched(loc) {
-			info("patch state: Decide patch applied")
-		} else {
-			info("patch state: Decide patch not applied")
+		dirRep := patcher.AnalyzeDir(loc)
+		pres := patcher.CheckRegionRefusalPresenterDir(loc)
+		info("patch state: %s; presenter: %s", dirRep.Summary(), pres.State)
+		switch {
+		case pres.State == patcher.PresenterSuppressed:
+			rep.Set(verdict.KeyGates, verdict.Fail, dirRep.Summary()+"; "+pres.Detail)
+		case dirRep.Verdict != patcher.VerdictPatched:
+			rep.Set(verdict.KeyGates, verdict.Fail, dirRep.Summary()+"; AutoFix gate repair did not reach patched state")
+		case pres.State != patcher.PresenterPresent:
+			// Unknown presenter (renamed in a future build) is a
+			// warning, not a lock (P1-5).
+			rep.Set(verdict.KeyGates, verdict.OK, dirRep.Summary()+"; presenter unknown (warning): "+pres.Detail)
+		default:
+			rep.Set(verdict.KeyGates, verdict.OK, dirRep.Summary()+"; "+pres.Detail)
 		}
+	} else {
+		rep.Set(verdict.KeyGates, verdict.Unknown, "install location not found; gate patch state not measured")
 	}
 
+	// Connection section from the live audit.
+	noConns := len(audit.Proxied) == 0 && len(audit.Bypass) == 0
 	switch {
-	case tunMode && len(audit.Bypass) > 0:
-		return "ALL GOOD (TUN): Muse traffic leaves through the tunnel adapter; direct sockets are expected in TUN mode and the exit was verified in a launched market.", nil
-	case len(audit.Bypass) > 0:
+	case len(audit.Bypass) > 0 && !tunMode:
+		rep.Set(verdict.KeyConnection, verdict.Fail, fmt.Sprintf("%d direct connection(s) bypass the proxy", len(audit.Bypass)))
 		fail("%d bypass connection(s) detected; closing Muse immediately", len(audit.Bypass))
 		closeMuseAndVerify()
 		rollback()
-		return "NOT FIXED: direct connections remain; Muse closed. See the BYPASS lines above.", fmt.Errorf("bypass connections remain")
+		return finish("NOT FIXED: direct connections remain; Muse closed. See the BYPASS lines above.", fmt.Errorf("bypass connections remain"))
+	case len(audit.DirectUDP()) > 0 && !tunMode:
+		rep.Set(verdict.KeyConnection, verdict.Fail, fmt.Sprintf("%d direct UDP socket(s) not bound to loopback", len(audit.DirectUDP())))
+		fail("%d direct UDP socket(s) detected; closing Muse immediately", len(audit.DirectUDP()))
+		closeMuseAndVerify()
+		rollback()
+		return finish("NOT FIXED: direct UDP sockets remain; Muse closed. See the UDP lines above.", fmt.Errorf("direct UDP sockets remain"))
+	case tunMode && len(audit.Bypass) > 0:
+		rep.Set(verdict.KeyConnection, verdict.OK, "TUN mode: traffic leaves through the tunnel adapter, exit verified in a launched market; direct sockets are expected")
 	case len(audit.Proxied) > 0:
-		return "ALL GOOD: Muse traffic goes through the local proxy, no direct path (TCP v4+v6 + UDP snapshot).", nil
+		rep.Set(verdict.KeyConnection, verdict.OK, fmt.Sprintf("%d proxied connection(s), no direct path (TCP v4+v6 + UDP snapshot)", len(audit.Proxied)))
 	default:
-		return "NO CONNECTIONS SEEN YET: use Muse for a few seconds, then run Verify.", nil
+		rep.Set(verdict.KeyConnection, verdict.Unknown, "no Muse connections seen yet; use Muse for a few seconds, then run Verify")
+	}
+
+	// Green only when every measurable section passes; admission is
+	// shown unknown either way (the server decides it).
+	switch {
+	case rep.Green() && tunMode:
+		return finish(headlineAllGoodTUN, nil)
+	case rep.Green():
+		return finish(headlineAllGood, nil)
+	case noConns:
+		return finish(headlineNoConns, nil)
+	default:
+		return finish(headlinePartial, nil)
 	}
 }
 

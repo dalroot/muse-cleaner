@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/dalroot/muse-cleaner/pkg/doctor"
 	"github.com/dalroot/muse-cleaner/pkg/patcher"
@@ -35,9 +36,11 @@ func runWatchCommand(args []string) int {
 			fmt.Println("watch install failed:", err)
 			return 1
 		}
-		out, err := exec.Command("schtasks", "/Create", "/TN", watchTaskName,
+		cmd := exec.Command("schtasks", "/Create", "/TN", watchTaskName,
 			"/TR", fmt.Sprintf(`"%s" watch once`, exe),
-			"/SC", "MINUTE", "/MO", "15", "/F").CombinedOutput()
+			"/SC", "MINUTE", "/MO", "15", "/F")
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+		out, err := cmd.CombinedOutput()
 		fmt.Print(string(out))
 		if err != nil {
 			return 1
@@ -45,14 +48,18 @@ func runWatchCommand(args []string) int {
 		fmt.Println("Re-patch watch installed: checks every 15 minutes, re-applies the gate patch after a Muse update.")
 		return 0
 	case "uninstall":
-		out, err := exec.Command("schtasks", "/Delete", "/TN", watchTaskName, "/F").CombinedOutput()
+		cmd := exec.Command("schtasks", "/Delete", "/TN", watchTaskName, "/F")
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+		out, err := cmd.CombinedOutput()
 		fmt.Print(string(out))
 		if err != nil {
 			return 1
 		}
 		return 0
 	case "status":
-		out, err := exec.Command("schtasks", "/Query", "/TN", watchTaskName).CombinedOutput()
+		cmd := exec.Command("schtasks", "/Query", "/TN", watchTaskName)
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+		out, err := cmd.CombinedOutput()
 		fmt.Print(string(out))
 		if err != nil {
 			fmt.Println("Re-patch watch is not installed. Run: muse-cleaner watch install")
@@ -72,9 +79,18 @@ func watchOnce() int {
 		fmt.Println("watch: Muse install location not found")
 		return 1
 	}
-	if patcher.IsUnpackedPatched(loc) {
-		fmt.Println("watch: patch intact at", filepath.Clean(loc))
+	// The gate is Analyze, not the version list: after a Muse update the
+	// new build is re-patched when every gate uniquely matches, and left
+	// strictly alone (fail-closed) when any gate is missing/ambiguous.
+	dirRep := patcher.AnalyzeDir(loc)
+	switch dirRep.Verdict {
+	case patcher.VerdictPatched:
+		fmt.Println("watch: patch intact at", filepath.Clean(loc), "-", dirRep.Summary())
 		return 0
+	case patcher.VerdictBlocked:
+		logRunLine("watch: Analyze blocked re-patch after Muse update (%s): %s", dirRep.Summary(), dirRep.BlockedDetail())
+		fmt.Println("watch: gate patch cannot be applied to this Muse build; not touching it -", dirRep.Summary())
+		return 1
 	}
 	if doctor.IsMuseRunning() {
 		logRunLine("watch: patch missing (Muse updated?) but Muse is running; will re-patch on a later tick")
@@ -87,7 +103,7 @@ func watchOnce() int {
 		fmt.Println("watch: re-patch failed:", err)
 		return 1
 	}
-	logRunLine("watch: re-patched %d methods after Muse update", rep.MethodsCount)
-	fmt.Printf("watch: re-patched %d methods\n", rep.MethodsCount)
+	logRunLine("watch: re-patched %d methods after Muse update (Muse v%s)", rep.MethodsCount, rep.PackageVersion)
+	fmt.Printf("watch: re-patched %d methods (Muse v%s)\n", rep.MethodsCount, rep.PackageVersion)
 	return 0
 }

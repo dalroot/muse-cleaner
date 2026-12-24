@@ -58,14 +58,21 @@ var tcpStateNames = map[uint32]string{
 	6: "FIN_WAIT1", 7: "FIN_WAIT2", 8: "CLOSE_WAIT", 9: "CLOSING", 10: "LAST_ACK", 11: "TIME_WAIT", 12: "DELETE_TCB",
 }
 
-// fencedImageNames are Muse image base names always audited.
-var fencedImageNames = map[string]bool{
+// museImageNames are image base names unique enough to attribute by
+// name alone. Generic names (sandbox.exe, createdump.exe,
+// msedgewebview2.exe) are attributed only by install path or by a
+// Muse parent process, so other apps' processes are never counted as
+// Muse (P1-13).
+var museImageNames = map[string]bool{
 	"muse.root.exe":       true,
 	"muse.chromehost.exe": true,
 	"muse.fileworker.exe": true,
-	"sandbox.exe":         true,
-	"createdump.exe":      true,
-	"msedgewebview2.exe":  true,
+}
+
+var genericChildNames = map[string]bool{
+	"sandbox.exe":        true,
+	"createdump.exe":     true,
+	"msedgewebview2.exe": true,
 }
 
 // museProcessPIDs returns Muse PIDs matched by actual install path prefix
@@ -74,17 +81,51 @@ var fencedImageNames = map[string]bool{
 func museProcessPIDs() map[int]string {
 	installLoc, _ := FindMuseInstallLocation()
 	lowerLoc := strings.ToLower(installLoc)
+	if lowerLoc != "" && !strings.HasSuffix(lowerLoc, "\\") {
+		lowerLoc += "\\"
+	}
+	procs := win32.ListProcesses()
 	pids := map[int]string{}
-	for _, p := range win32.ListProcesses() {
+	for _, p := range procs {
 		lowerName := strings.ToLower(p.Name)
 		lowerPath := strings.ToLower(p.Path)
 		byPath := lowerLoc != "" && lowerPath != "" && strings.HasPrefix(lowerPath, lowerLoc)
-		byName := fencedImageNames[lowerName]
-		if byPath || byName {
+		if byPath || museImageNames[lowerName] {
 			pids[int(p.PID)] = p.Name
 		}
 	}
+	// Generic-named children count only when their parent is Muse
+	// (WebView2 instances of other apps stay out of the audit).
+	for _, p := range procs {
+		if _, ok := pids[int(p.PID)]; ok {
+			continue
+		}
+		if genericChildNames[strings.ToLower(p.Name)] {
+			if _, parentIsMuse := pids[int(p.ParentPID)]; parentIsMuse {
+				pids[int(p.PID)] = p.Name
+			}
+		}
+	}
 	return pids
+}
+
+// DirectUDP returns UDP sockets not bound to loopback: a direct UDP
+// egress path the proxy cannot carry. The verdict must not read green
+// while these exist (P0-5).
+func (r *VerifyReport) DirectUDP() []ConnInfo {
+	var out []ConnInfo
+	for _, c := range r.UDP {
+		host, _, err := net.SplitHostPort(c.Local)
+		if err != nil {
+			out = append(out, c)
+			continue
+		}
+		ip := net.ParseIP(strings.Trim(host, "[]"))
+		if ip == nil || !ip.IsLoopback() {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // classifyRemote classifies one TCP remote endpoint against the proxy.

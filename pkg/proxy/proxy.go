@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/dalroot/muse-cleaner/pkg/win32"
@@ -50,31 +49,31 @@ func BuildWebView2Args(proxyURL string) string {
 	return fmt.Sprintf("--proxy-server=%s", sanitized)
 }
 
-// --- Package discovery (registry, cached) ---
+// BuildWebView2ArgsWithLang is BuildWebView2Args plus --lang=<locale>;
+// see webview2_args.go. Invalid language tags are an error, never
+// silently dropped (fail-closed: a wrong-language WebView2 is exactly
+// the region leak this closes).
 
-var (
-	pkgMu        sync.Mutex
-	pkgCacheLoc  string
-	pkgCacheName string
-	pkgCached    bool
-)
+// --- Package discovery (registry, re-scanned every call) ---
 
 // FindMusePackage returns the Muse package full name and install location
 // from the AppModel Repository registry key (no PowerShell).
+//
+// Deliberately NOT cached: a Muse update registers a new versioned package
+// root, and a long-running GUI/watch process holding the old location would
+// patch (or report on) a stale directory forever. Every call re-scans,
+// prefers roots that still contain Muse.Root.exe, and among those picks
+// the highest package version (old and new entries can coexist mid-update).
 func FindMusePackage() (fullName, installLoc string, err error) {
-	pkgMu.Lock()
-	defer pkgMu.Unlock()
-	if pkgCached {
-		return pkgCacheName, pkgCacheLoc, nil
-	}
 	const repoKey = `Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages`
 	k, err := win32.OpenKey(win32.HKCU, repoKey, false)
 	if err != nil {
 		return "", "", fmt.Errorf("AppModel repository not readable: %w", err)
 	}
 	defer k.Close()
+	bestName, bestLoc := "", ""
 	for _, sub := range k.Subkeys() {
-		if !strings.HasPrefix(sub, "Facebook.Muse_") {
+		if !strings.HasPrefix(sub, "Facebook.Muse_") && !strings.HasPrefix(sub, DevPackageName+"_") {
 			continue
 		}
 		sk, err := win32.OpenKey(win32.HKCU, repoKey+`\`+sub, false)
@@ -83,18 +82,80 @@ func FindMusePackage() (fullName, installLoc string, err error) {
 		}
 		root, ok := sk.ReadString("PackageRootFolder")
 		sk.Close()
-		if ok && root != "" {
-			pkgCacheName, pkgCacheLoc, pkgCached = sub, root, true
-			return sub, root, nil
+		if !ok || root == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, "Muse.Root.exe")); err != nil {
+			continue // stale entry from before an update/uninstall
+		}
+		if bestName == "" || comparePackageVersion(sub, bestName) > 0 {
+			bestName, bestLoc = sub, root
 		}
 	}
-	return "", "", fmt.Errorf("Facebook.Muse package is not installed")
+	if bestName == "" {
+		return "", "", fmt.Errorf("Facebook.Muse package is not installed")
+	}
+	return bestName, bestLoc, nil
+}
+
+// comparePackageVersion compares the version field of two MSIX package full
+// names (Facebook.Muse_<version>_<arch>__<publisher>) numerically.
+func comparePackageVersion(a, b string) int {
+	va, vb := packageVersionField(a), packageVersionField(b)
+	pa, pb := strings.Split(va, "."), strings.Split(vb, ".")
+	for i := 0; i < len(pa) || i < len(pb); i++ {
+		na, nb := 0, 0
+		if i < len(pa) {
+			fmt.Sscanf(pa[i], "%d", &na)
+		}
+		if i < len(pb) {
+			fmt.Sscanf(pb[i], "%d", &nb)
+		}
+		if na != nb {
+			if na > nb {
+				return 1
+			}
+			return -1
+		}
+	}
+	return 0
+}
+
+func packageVersionField(fullName string) string {
+	parts := strings.Split(fullName, "_")
+	if len(parts) >= 2 {
+		return parts[1]
+	}
+	return ""
 }
 
 // FindMuseInstallLocation returns the Muse install directory.
 func FindMuseInstallLocation() (string, error) {
 	_, loc, err := FindMusePackage()
 	return loc, err
+}
+
+// MusePackageFamily returns the registered package family name
+// (Store Facebook.Muse_... or loose MuseCleaner.Muse_...), derived
+// from the package full name: Name_Version_Arch_Resource_Publisher.
+func MusePackageFamily() (string, error) {
+	full, _, err := FindMusePackage()
+	if err != nil {
+		return "", err
+	}
+	parts := strings.Split(full, "_")
+	if len(parts) < 5 {
+		return "", fmt.Errorf("unexpected package full name %q", full)
+	}
+	return parts[0] + "_" + parts[len(parts)-1], nil
+}
+
+// appsFolderID is the activation ID for the registered Muse package.
+func appsFolderID() string {
+	if fam, err := MusePackageFamily(); err == nil {
+		return `shell:AppsFolder\` + fam + `!App`
+	}
+	return `shell:AppsFolder\Facebook.Muse_8xx8rvfyw5nnt!App`
 }
 
 // WebView2RuntimeExes returns every installed WebView2 runtime executable
@@ -142,6 +203,15 @@ type LaunchOptions struct {
 	ProxyURL        string
 	InstallLocation string
 	DryRun          bool
+	// PerProcess launches Muse.Root.exe directly with proxy environment
+	// variables injected ONLY into the child process (and WebView2 args),
+	// without touching Windows system proxy (HKCU\...\Internet Settings)
+	// or HKCU\Environment. Used by the internal proxy core.
+	PerProcess bool
+	// Locale, when set, is passed to WebView2 as --lang=<locale> via the
+	// per-app policy (and the per-process env override), matching the
+	// synced globalization state.
+	Locale string
 }
 
 // LaunchResult reports what was executed (or would be executed in DryRun).
@@ -172,10 +242,35 @@ func proxyEnvPairs(proxyURL string) []string {
 	}
 }
 
-// LaunchMuse starts Muse.Root.exe with proxy environment variables. Direct
-// start is verified by polling for the process; on failure it falls back to
-// AUMID activation through the shell (user-env registry + broadcast cover
-// that path). System proxy + user env are applied atomically first.
+// LaunchMuse starts Muse.Root.exe with proxy environment variables.
+//
+// When opts.PerProcess is true (internal proxy mode), Windows system proxy
+// (HKCU\...\Internet Settings) and HKCU\Environment are NEVER touched, and
+// Muse.Root.exe is launched directly so it inherits the per-process proxy
+// environment and WebView2 proxy arguments.
+//
+// When opts.PerProcess is false (external VPN mode), system proxy + user env
+// are applied atomically first and activation tries AppsFolder first with
+// direct Muse.Root.exe as fallback.
+const webView2PolicyKey = `SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`
+
+// SetWebView2PerAppProxy configures Microsoft's official per-executable
+// WebView2 policy for Muse.Root.exe ONLY. Unlike WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
+// Muse.Core cannot strip this key because the EdgeWebView2 runtime reads it
+// directly from the registry. No other browser or app is affected.
+func SetWebView2PerAppProxy(proxyURL string) error {
+	return SetWebView2PerAppArgs(proxyURL, "")
+}
+
+// ClearWebView2PerAppProxy removes the per-executable WebView2 proxy policy
+// for Muse.Root.exe.
+func ClearWebView2PerAppProxy() {
+	if k, err := win32.OpenKey(win32.HKCU, webView2PolicyKey, true); err == nil {
+		_ = k.DeleteValue("Muse.Root.exe")
+		k.Close()
+	}
+}
+
 func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 	installLoc := strings.TrimSpace(opts.InstallLocation)
 	if installLoc == "" {
@@ -189,9 +284,91 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 	if _, err := os.Stat(exePath); err != nil {
 		return nil, fmt.Errorf("Muse.Root.exe not found at %s: %w", exePath, err)
 	}
+	if err := ValidateWebView2Lang(opts.Locale); err != nil {
+		return nil, err
+	}
 	injectedEnv := proxyEnvPairs(opts.ProxyURL)
 	res := &LaunchResult{Executable: exePath, Env: injectedEnv}
 	if opts.DryRun {
+		return res, nil
+	}
+	if opts.PerProcess {
+		// Apply official per-app WebView2 policy for Muse.Root.exe ONLY so
+		// Chromium/WebView2 routes through the internal proxy even though
+		// Muse.Core strips WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+		if err := SetWebView2PerAppArgs(opts.ProxyURL, opts.Locale); err != nil {
+			return res, fmt.Errorf("per-app WebView2 proxy policy failed: %w", err)
+		}
+		// Muse is an MSIX app that requires AppModel activation so Windows
+		// loads the WindowsAppRuntime dependency graph (Microsoft.ui.xaml.dll);
+		// direct Muse.Root.exe fails with DllNotFoundException (0x8007007E).
+		// Snapshot ONLY HKCU\Environment (NEVER touch Windows system proxy in
+		// HKCU\...\Internet Settings), temporarily set the per-process proxy
+		// env vars for the ~1s activation window, launch via AppsFolder, wait
+		// until Muse.Root.exe starts, and immediately restore HKCU\Environment.
+		envNames := append(append([]string(nil), userEnvProxyVars...), "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
+		prevVals := map[string]string{}
+		prevHas := map[string]bool{}
+		if k, err := win32.OpenKey(win32.HKCU, userEnvKey, false); err == nil {
+			for _, name := range envNames {
+				if v, ok := k.ReadString(name); ok {
+					prevVals[name] = v
+					prevHas[name] = true
+				}
+			}
+			k.Close()
+		}
+		restoreUserEnv := func() {
+			if k, err := win32.CreateKey(win32.HKCU, userEnvKey); err == nil {
+				for _, name := range envNames {
+					if prevHas[name] {
+						_ = k.WriteString(name, prevVals[name])
+					} else {
+						_ = k.DeleteValue(name)
+					}
+				}
+				k.Close()
+			}
+			win32.BroadcastEnvChange()
+		}
+		if opts.ProxyURL != "" || opts.Locale != "" {
+			ek, err := win32.CreateKey(win32.HKCU, userEnvKey)
+			if err != nil {
+				return res, fmt.Errorf("per-process env open failed: %w", err)
+			}
+			vals := userEnvValues(opts.ProxyURL)
+			wvArgs, werr := BuildWebView2ArgsFor(opts.ProxyURL, opts.Locale)
+			if werr != nil {
+				ek.Close()
+				restoreUserEnv()
+				return res, werr
+			}
+			if wvArgs != "" {
+				vals["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = wvArgs
+			}
+			for _, name := range envNames {
+				if v, ok := vals[name]; ok {
+					if err := ek.WriteString(name, v); err != nil {
+						ek.Close()
+						restoreUserEnv()
+						return res, fmt.Errorf("per-process env set %s: %w", name, err)
+					}
+				}
+			}
+			ek.Close()
+			win32.BroadcastEnvChange()
+		}
+		defer restoreUserEnv()
+		if err := win32.ShellOpen(appsFolderID()); err != nil {
+			return res, fmt.Errorf("failed to activate Muse via AppsFolder: %w", err)
+		}
+		if !waitImageRunning("Muse.Root.exe", 8*time.Second) {
+			return res, fmt.Errorf("Muse.Root.exe did not start after AppsFolder activation")
+		}
+		// Give Muse.Root.exe a brief moment to finish reading its environment
+		// block and spawn initial helpers before restoring HKCU\Environment.
+		time.Sleep(1500 * time.Millisecond)
+		res.Launched = true
 		return res, nil
 	}
 	if opts.ProxyURL != "" {
@@ -199,10 +376,18 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 			return res, fmt.Errorf("atomic proxy apply failed: %w", err)
 		}
 	}
+	if opts.Locale != "" {
+		// External/TUN mode: system proxy (or tunnel) routes traffic, but
+		// WebView2 still needs --lang so its language matches the synced
+		// globalization state instead of the Windows language list.
+		if err := SetWebView2PerAppArgs(opts.ProxyURL, opts.Locale); err != nil {
+			return res, fmt.Errorf("per-app WebView2 language policy failed: %w", err)
+		}
+	}
 	// Activate via MSIX AppUserModelID first so Windows loads the
 	// WindowsAppRuntime dependency graph (Microsoft.ui.xaml.dll); direct
 	// Muse.Root.exe execution is only a fallback if ShellOpen fails.
-	if err := win32.ShellOpen(`shell:AppsFolder\Facebook.Muse_8xx8rvfyw5nnt!App`); err == nil {
+	if err := win32.ShellOpen(appsFolderID()); err == nil {
 		if waitImageRunning("Muse.Root.exe", 6*time.Second) {
 			res.Launched = true
 			return res, nil
@@ -373,29 +558,36 @@ func systemProxyBackupPath() (string, error) {
 	return filepath.Join(dir, "system-proxy-backup.json"), nil
 }
 
-// backupSystemProxyOnce saves the current system proxy state the first time
-// muse-cleaner changes it, so RestoreWindowsSystemProxy can undo the change.
-func backupSystemProxyOnce() {
+// backupSystemProxyJournal saves the pre-apply system proxy + user env
+// state before every apply (per-apply journal, same rule as envsync).
+// If the current state is exactly what a previous apply set, the older
+// original is kept so our own applied value never becomes the
+// "original". A VPN/V2Ray client's own proxy settings are therefore
+// restored exactly, never replaced by an ancient snapshot.
+func backupSystemProxyJournal(appliedServer string) {
 	path, err := systemProxyBackupPath()
 	if err != nil {
 		return
 	}
-	if _, err := os.Stat(path); err == nil {
-		return
-	}
 	snap := takeProxySnapshot()
-	content := fmt.Sprintf("{\n  \"ProxyEnable\": %q,\n  \"ProxyServer\": %q,\n  \"ProxyOverride\": %q\n}\n",
-		fmt.Sprintf("0x%x", snap.enable), snap.server, snap.override)
-	_ = os.WriteFile(path, []byte(content), 0o644)
-	if envPath, err := systemProxyBackupPath(); err == nil {
-		envBackup := strings.Replace(envPath, "system-proxy-backup.json", "user-env-proxy-backup.txt", 1)
-		if _, err := os.Stat(envBackup); err != nil {
-			var lines []string
-			for _, name := range userEnvProxyVars {
-				lines = append(lines, name+"="+snap.env[name])
-			}
-			_ = os.WriteFile(envBackup, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
-		}
+	if data, err := os.ReadFile(path); err == nil &&
+		strings.Contains(string(data), `"AppliedServer": "`+snap.server+`"`) && snap.server != "" {
+		return // previous apply still in effect; keep its original
+	}
+	content := fmt.Sprintf("{\n  \"ProxyEnable\": %q,\n  \"ProxyServer\": %q,\n  \"ProxyOverride\": %q,\n  \"AppliedServer\": %q\n}\n",
+		fmt.Sprintf("0x%x", snap.enable), snap.server, snap.override, appliedServer)
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(content), 0o644); err == nil {
+		_ = os.Rename(tmp, path)
+	}
+	envBackup := strings.Replace(path, "system-proxy-backup.json", "user-env-proxy-backup.txt", 1)
+	var lines []string
+	for _, name := range userEnvProxyVars {
+		lines = append(lines, name+"="+snap.env[name])
+	}
+	tmp = envBackup + ".tmp"
+	if err := os.WriteFile(tmp, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err == nil {
+		_ = os.Rename(tmp, envBackup)
 	}
 }
 
@@ -407,8 +599,13 @@ func ApplyProxySettings(proxyURL string) error {
 	if err != nil {
 		return err
 	}
-	backupSystemProxyOnce()
 	snap := takeProxySnapshot()
+	// Respect a proxy the user's VPN/V2Ray client already set to the
+	// same endpoint: nothing to change, nothing to fight over.
+	if snap.enable == 1 && snap.server == hostPort {
+		return nil
+	}
+	backupSystemProxyJournal(hostPort)
 	fail := func(err error) error {
 		snap.restore()
 		return err
@@ -536,7 +733,7 @@ func RestoreUserProxyEnv() error {
 }
 
 // RestoreWindowsSystemProxy puts back the system proxy state saved by
-// backupSystemProxyOnce. Without a backup it disables the system proxy.
+// backupSystemProxyJournal. Without a backup it disables the system proxy.
 func RestoreWindowsSystemProxy() error {
 	path, err := systemProxyBackupPath()
 	if err != nil {
@@ -588,5 +785,8 @@ func RestoreWindowsSystemProxy() error {
 // CloseMuse closes the full Muse process tree (graceful WM_CLOSE, then
 // terminate children-first).
 func CloseMuse() {
-	win32.CloseProcessTree("Muse.Root.exe", "Muse.ChromeHost.exe", "Muse.FileWorker.exe", "sandbox.exe", "createdump.exe")
+	// Generic names (sandbox.exe, createdump.exe) are not killed by name:
+	// other apps use them too (P1-21). The tree walk from Muse.Root
+	// covers Muse's own children.
+	win32.CloseProcessTree("Muse.Root.exe", "Muse.ChromeHost.exe", "Muse.FileWorker.exe")
 }

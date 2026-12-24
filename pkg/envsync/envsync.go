@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/dalroot/muse-cleaner/pkg/proxy"
 	"github.com/dalroot/muse-cleaner/pkg/win32"
@@ -305,10 +307,19 @@ func mergeGeoResults(results []*rawGeo) (*GeoProfile, error) {
 	}, nil
 }
 
-// ProbeMetaThroughProxy verifies Meta is reachable through the active
-// proxy itself, catching split-tunneling where geo lookups exit via the
-// proxy but Muse traffic would not (or vice versa). Any HTTP response
-// counts as reachable; only a transport error fails.
+// ProbeMetaThroughProxy verifies every critical Meta endpoint is
+// reachable through the active proxy itself, catching split-tunneling
+// and exits where muse.ai answers but the activation/admission hosts
+// time out — the exact state that leaves a locked account stuck on
+// the last onboarding step. Any HTTP response counts as reachable;
+// only a transport error fails, and the failing host is named.
+var metaProbeHosts = []string{
+	"muse.ai",
+	"auth.meta.com",
+	"agent.meta.ai",
+	"hatch-api.meta.ai",
+}
+
 func ProbeMetaThroughProxy(proxyURL string) error {
 	transport, err := proxy.HTTPTransportForProxy(proxyURL)
 	if err != nil {
@@ -321,17 +332,33 @@ func ProbeMetaThroughProxy(proxyURL string) error {
 			return http.ErrUseLastResponse
 		},
 	}
-	req, err := http.NewRequest(http.MethodHead, "https://muse.ai", nil)
-	if err != nil {
-		return err
+	errs := make([]error, len(metaProbeHosts))
+	var wg sync.WaitGroup
+	for i, host := range metaProbeHosts {
+		wg.Add(1)
+		go func(i int, host string) {
+			defer wg.Done()
+			req, err := http.NewRequest(http.MethodHead, "https://"+host, nil)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			req.Header.Set("User-Agent", "MuseCleaner/0.6")
+			resp, err := client.Do(req)
+			if err != nil {
+				errs[i] = fmt.Errorf("%s unreachable through the proxy (possible split-tunneling or blocked exit): %w", host, err)
+				return
+			}
+			defer resp.Body.Close()
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		}(i, host)
 	}
-	req.Header.Set("User-Agent", "MuseCleaner/0.6")
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("Meta unreachable through the proxy (possible split-tunneling): %w", err)
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
 	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	return nil
 }
 
@@ -407,11 +434,23 @@ func SetGeoID(geoid int) error {
 
 // --- Atomic environment apply with backup/restore ---
 
-// EnvBackup is the pre-cleaner environment state.
+// EnvBackup is the pre-cleaner environment state. Version 2 adds the
+// exact registry values (type+bytes, including absence) for the full
+// globalization sync; version 1 files (timezone/locale/GeoID only) are
+// upgraded on first apply by capturing the values the old code never
+// touched (language list, formats, preferred UI languages), which are
+// therefore still the user's originals.
 type EnvBackup struct {
-	Timezone string `json:"timezone"`
-	Locale   string `json:"locale"`
-	GeoID    string `json:"geoId"`
+	Version  int              `json:"version,omitempty"`
+	Timezone string           `json:"timezone"`
+	Locale   string           `json:"locale"`
+	GeoID    string           `json:"geoId"`
+	Values   []regValueBackup `json:"values,omitempty"`
+	// Version 3 per-apply journal fields (see journal.go).
+	AppliedValues   []regValueBackup `json:"appliedValues,omitempty"`
+	AppliedTimezone string           `json:"appliedTimezone,omitempty"`
+	AppliedAt       string           `json:"appliedAt,omitempty"`
+	Restored        bool             `json:"restored,omitempty"`
 }
 
 func envBackupPath() (string, error) {
@@ -426,95 +465,178 @@ func envBackupPath() (string, error) {
 	return filepath.Join(dir, "env-backup.json"), nil
 }
 
-func snapshotEnv() EnvBackup {
-	tz, _ := CurrentWindowsTimezone()
-	return EnvBackup{Timezone: tz, Locale: CurrentUserLocale(), GeoID: CurrentGeoID()}
-}
-
-func backupEnvOnce() {
-	path, err := envBackupPath()
+// writeEnvBackup persists the backup atomically (temp file + rename) so
+// a crash cannot leave a truncated backup that restore would trust.
+func writeEnvBackup(path string, b EnvBackup) error {
+	data, err := json.MarshalIndent(b, "", "  ")
 	if err != nil {
-		return
+		return err
 	}
-	if _, err := os.Stat(path); err == nil {
-		return
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
 	}
-	data, _ := json.MarshalIndent(snapshotEnv(), "", "  ")
-	_ = os.WriteFile(path, data, 0o644)
+	return os.Rename(tmp, path)
 }
 
-// ApplyEnvSettings atomically syncs timezone, locale, and GeoID to geo:
-// snapshot old values, apply, read back and verify each; on any mismatch
-// the snapshot is restored. GeoID is skipped (not an error) when unknown.
+func readEnvBackup(path string) (EnvBackup, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return EnvBackup{}, err
+	}
+	var b EnvBackup
+	if err := json.Unmarshal(data, &b); err != nil {
+		return EnvBackup{}, fmt.Errorf("env backup corrupt: %w", err)
+	}
+	return b, nil
+}
+
+// ApplyEnvSettings atomically syncs timezone and the full user
+// globalization state (format locale + formats, GeoID/Geo name, user
+// language list, preferred UI languages) to geo. It is fail-closed: an
+// incomplete profile, an unresolvable locale value, or a backup that
+// cannot be written aborts before any mutation; any later failure
+// rolls every value back exactly and verifies the rollback.
 func ApplyEnvSettings(geo *GeoProfile) error {
-	backupEnvOnce()
-	snap := snapshotEnv()
+	plan, err := buildGlobalizationPlan(geo, nil)
+	if err != nil {
+		return err
+	}
+	store := hkcuStore{}
+	snapshot, err := snapshotAssignments(store, plan)
+	if err != nil {
+		return err
+	}
+	prevTZ, err := CurrentWindowsTimezone()
+	if err != nil {
+		return fmt.Errorf("read current timezone: %w", err)
+	}
+	// Fresh per-apply journal before any mutation (journal.go).
+	preState, preTZ, err := writeApplyJournal(store, plan, geo, snapshot, prevTZ)
+	if err != nil {
+		return fmt.Errorf("env journal: %w", err)
+	}
+	// Rollback of a failed apply returns to the journal pre-state, which
+	// may predate an earlier still-applied sync.
+	snapshot, prevTZ = preState, preTZ
 	rollback := func(err error) error {
-		_ = restoreEnv(snap)
+		var parts []string
+		if rerr := restoreValues(store, snapshot); rerr != nil {
+			parts = append(parts, rerr.Error())
+		}
+		if prevTZ != "" && prevTZ != geo.WindowsTimezone {
+			if rerr := SetWindowsTimezone(prevTZ); rerr != nil {
+				parts = append(parts, "timezone: "+rerr.Error())
+			}
+		}
+		if len(parts) > 0 {
+			return fmt.Errorf("%w (rollback also failed: %s)", err, strings.Join(parts, "; "))
+		}
+		_ = invalidateEnvJournal()
 		return err
 	}
 	if err := SetWindowsTimezone(geo.WindowsTimezone); err != nil {
 		return rollback(fmt.Errorf("timezone: %w", err))
 	}
-	if err := SetWindowsUserLocale(geo.Locale); err != nil {
-		return rollback(fmt.Errorf("locale: %w", err))
+	// Native GeoID setter first (also writes Nation), then the exact
+	// registry plan (which rewrites Nation/Name identically).
+	if err := win32.SetUserGeoID(geo.GeoID); err != nil {
+		return rollback(fmt.Errorf("geoid: %w", err))
 	}
-	if geo.GeoID > 0 {
-		if err := SetGeoID(geo.GeoID); err != nil {
-			return rollback(fmt.Errorf("geoid: %w", err))
-		}
+	if err := applyAssignments(store, plan, snapshot); err != nil {
+		return rollback(err)
 	}
-	// Read back and verify.
 	if tz, err := CurrentWindowsTimezone(); err != nil || tz != geo.WindowsTimezone {
 		return rollback(fmt.Errorf("timezone read-back %q (err=%v), want %q", tz, err, geo.WindowsTimezone))
 	}
-	if loc := CurrentUserLocale(); loc != geo.Locale {
-		return rollback(fmt.Errorf("locale read-back %q, want %q", loc, geo.Locale))
-	}
-	if geo.GeoID > 0 {
-		if got := CurrentGeoID(); got != fmt.Sprintf("%d", geo.GeoID) {
-			return rollback(fmt.Errorf("geoid read-back %q, want %d", got, geo.GeoID))
-		}
-	}
+	win32.BroadcastIntlChange()
+	win32.BroadcastSettingChange()
 	return nil
 }
 
 func restoreEnv(b EnvBackup) error {
-	var firstErr error
-	if b.Timezone != "" {
-		if err := SetWindowsTimezone(b.Timezone); err != nil {
-			firstErr = err
+	var errs []string
+	if len(b.Values) > 0 {
+		if err := restoreValues(hkcuStore{}, b.Values); err != nil {
+			errs = append(errs, err.Error())
 		}
-	}
-	if b.Locale != "" {
-		if err := SetWindowsUserLocale(b.Locale); err != nil && firstErr == nil {
-			firstErr = err
+		// Re-assert the native GeoID from the restored Nation value.
+		for _, v := range b.Values {
+			if v.Key == geoKey && v.Name == "Nation" && v.Present {
+				if id, err := strconv.Atoi(decodeRegString(v.Data)); err == nil && id > 0 {
+					if err := win32.SetUserGeoID(id); err != nil {
+						errs = append(errs, "geoid: "+err.Error())
+					}
+				}
+			}
 		}
-	}
-	if b.GeoID != "" {
-		var id int
-		if _, err := fmt.Sscanf(b.GeoID, "%d", &id); err == nil && id > 0 {
-			if err := SetGeoID(id); err != nil && firstErr == nil {
-				firstErr = err
+	} else {
+		// Version 1 backup: only the three legacy fields exist.
+		if b.Locale != "" {
+			if err := SetWindowsUserLocale(b.Locale); err != nil {
+				errs = append(errs, "locale: "+err.Error())
+			}
+		}
+		if b.GeoID != "" {
+			if id, err := strconv.Atoi(b.GeoID); err == nil && id > 0 {
+				if err := SetGeoID(id); err != nil {
+					errs = append(errs, "geoid: "+err.Error())
+				}
+			} else {
+				errs = append(errs, fmt.Sprintf("geoid backup %q unparsable", b.GeoID))
 			}
 		}
 	}
-	return firstErr
+	if b.Timezone != "" {
+		if err := SetWindowsTimezone(b.Timezone); err != nil {
+			errs = append(errs, "timezone: "+err.Error())
+		} else if tz, err := CurrentWindowsTimezone(); err != nil || tz != b.Timezone {
+			errs = append(errs, fmt.Sprintf("timezone read-back %q, want %q", tz, b.Timezone))
+		}
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("env restore incomplete: %s", strings.Join(errs, "; "))
+	}
+	win32.BroadcastIntlChange()
+	win32.BroadcastSettingChange()
+	return nil
 }
 
-// RestoreEnvSettings restores timezone/locale/GeoID from the backup file.
+// decodeRegString decodes a REG_SZ payload to a Go string.
+func decodeRegString(data []byte) string {
+	u16 := make([]uint16, 0, len(data)/2)
+	for i := 0; i+1 < len(data); i += 2 {
+		c := uint16(data[i]) | uint16(data[i+1])<<8
+		if c == 0 {
+			break
+		}
+		u16 = append(u16, c)
+	}
+	return string(utf16.Decode(u16))
+}
+
+// RestoreEnvSettings restores timezone and globalization state from the
+// backup file, exactly (including deleting values that were absent).
 func RestoreEnvSettings() error {
 	path, err := envBackupPath()
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(path)
+	b, err := readEnvBackup(path)
 	if err != nil {
 		return fmt.Errorf("no env backup found: %w", err)
 	}
-	var b EnvBackup
-	if err := json.Unmarshal(data, &b); err != nil {
+	if b.Restored {
+		return nil
+	}
+	if err := validateEnvBackup(b); err != nil {
 		return err
 	}
-	return restoreEnv(b)
+	if err := checkJournalStillApplied(hkcuStore{}, b); err != nil {
+		return err
+	}
+	if err := restoreEnv(b); err != nil {
+		return err
+	}
+	return invalidateEnvJournal()
 }

@@ -92,13 +92,6 @@ func Redact(text string) string {
 	return text
 }
 
-// CopyToClipboard puts text on the Windows clipboard via clip.exe.
-func CopyToClipboard(text string) error {
-	cmd := exec.Command("clip")
-	cmd.Stdin = strings.NewReader(text)
-	return cmd.Run()
-}
-
 // Save writes the report under %LOCALAPPDATA%\MuseCleaner\reports and
 // returns its path.
 func Save(text string) (string, error) {

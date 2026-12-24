@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/dalroot/muse-cleaner/pkg/win32"
@@ -143,7 +144,9 @@ func winINETCandidate() []DetectedProxy {
 }
 
 func winHTTPCandidate() []DetectedProxy {
-	out, err := exec.Command("netsh", "winhttp", "show", "proxy").Output()
+	cmd := exec.Command("netsh", "winhttp", "show", "proxy")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	out, err := cmd.Output()
 	if err != nil {
 		return nil
 	}
@@ -394,9 +397,23 @@ func DetectTUNAdapters() []TUNAdapter {
 			continue
 		}
 		name := strings.ToLower(ifc.Name)
-		tunnelish := strings.Contains(name, "tun") || strings.Contains(name, "tap") ||
-			strings.Contains(name, "wireguard") || strings.Contains(name, "wintun") ||
-			strings.Contains(name, "vpn") || strings.Contains(name, "ppp")
+		// Generic traits plus the adapter names tunnel VPNs and
+		// V2Ray-family clients actually create (Proton, Windscribe,
+		// NordLynx/NordVPN, OpenVPN, ExpressVPN, Surfshark, Mullvad,
+		// Clash/sing-box/xray TUN, Hiddify, NekoRay...). The cleaner
+		// must respect an active tunnel, never fight its routes.
+		tunnelish := false
+		for _, trait := range []string{
+			"tun", "tap", "wireguard", "wintun", "vpn", "ppp",
+			"proton", "windscribe", "nordlynx", "nordvpn", "openvpn",
+			"expressvpn", "surfshark", "mullvad", "clash", "sing-box",
+			"singbox", "v2ray", "xray", "nekoray", "hiddify", "wireguard",
+		} {
+			if strings.Contains(name, trait) {
+				tunnelish = true
+				break
+			}
+		}
 		if tunnelish || (ifc.MTU > 0 && ifc.MTU < 1400) {
 			out = append(out, TUNAdapter{Name: ifc.Name, MTU: ifc.MTU})
 		}
