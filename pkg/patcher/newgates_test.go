@@ -21,14 +21,14 @@ func TestNewGatePatchDefinitions(t *testing.T) {
 			if len(gp.ExpectedMask) != len(gp.ExpectedPrefix) {
 				t.Fatalf("%s: mask length mismatch in %s", name, gp.Name)
 			}
-			key := gp.MethodName + "|" + string(gp.ExpectedPrefix)
+			key := gp.DeclaringType + "|" + gp.MethodName + "|" + string(gp.Signature) + "|" + string(gp.ExpectedPrefix)
 			if seen[key] {
 				t.Fatalf("%s: duplicate patch target %s", name, gp.Name)
 			}
 			seen[key] = true
 		}
 	}
-	if total != 41 {
-		t.Fatalf("new-gate patch count = %d, want 41", total)
+	if total != 38 {
+		t.Fatalf("new-gate patch count = %d, want 38", total)
 	}
 }

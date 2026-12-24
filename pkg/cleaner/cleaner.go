@@ -337,12 +337,22 @@ func backupFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
-	_, err = io.Copy(out, in)
-	return err
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	if err := out.Sync(); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 // backupDirZip zips a directory tree into dstZip (paths relative to srcDir).
+// Close errors are fatal (P0-9): the central directory is written on
+// Close, so a swallowed close error meant deleting originals against a
+// corrupt restore point. The finished zip is re-opened and verified
+// before success is reported.
 func backupDirZip(srcDir, dstZip string) error {
 	if err := os.MkdirAll(filepath.Dir(dstZip), 0o755); err != nil {
 		return err
@@ -351,10 +361,8 @@ func backupDirZip(srcDir, dstZip string) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
 	zw := zip.NewWriter(out)
-	defer zw.Close()
-	return filepath.WalkDir(srcDir, func(path string, d os.DirEntry, err error) error {
+	walkErr := filepath.WalkDir(srcDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -377,10 +385,45 @@ func backupDirZip(srcDir, dstZip string) error {
 		if err != nil {
 			return err
 		}
-		defer f.Close()
-		_, err = io.Copy(w, f)
-		return err
+		_, copyErr := io.Copy(w, f)
+		closeErr := f.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		return closeErr
 	})
+	if err := zw.Close(); walkErr == nil {
+		walkErr = err
+	}
+	if walkErr == nil {
+		walkErr = out.Sync()
+	}
+	if err := out.Close(); walkErr == nil {
+		walkErr = err
+	}
+	if walkErr != nil {
+		return walkErr
+	}
+	r, err := zip.OpenReader(dstZip)
+	if err != nil {
+		return fmt.Errorf("backup zip verify: %w", err)
+	}
+	defer r.Close()
+	for _, f := range r.File {
+		rc, err := f.Open()
+		if err != nil {
+			return fmt.Errorf("backup zip verify %s: %w", f.Name, err)
+		}
+		_, copyErr := io.Copy(io.Discard, rc)
+		closeErr := rc.Close()
+		if copyErr != nil {
+			return fmt.Errorf("backup zip verify %s: %w", f.Name, copyErr)
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+	}
+	return nil
 }
 
 // extractZip extracts a zip into targetDir (zip-slip guarded).

@@ -20,11 +20,11 @@ var (
 )
 
 const (
-	th32csSnapProcess     = 0x00000002
-	processQueryLimited   = 0x1000
-	processTerminate      = 0x0001
-	invalidHandle         = ^uintptr(0)
-	wmClose               = 0x0010
+	th32csSnapProcess   = 0x00000002
+	processQueryLimited = 0x1000
+	processTerminate    = 0x0001
+	invalidHandle       = ^uintptr(0)
+	wmClose             = 0x0010
 )
 
 // ProcessInfo is one process from a Toolhelp32 snapshot.

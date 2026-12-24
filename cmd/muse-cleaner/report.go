@@ -97,10 +97,12 @@ func buildSupportReport() (string, []string) {
 	b.WriteString("\n--- Patch / fence / connections ---\n")
 	if loc, err := proxy.FindMuseInstallLocation(); err == nil {
 		fmt.Fprintf(&b, "install location: %s\n", loc)
-		if patcher.IsUnpackedPatched(loc) {
-			b.WriteString("patch state: applied (all gate/telemetry methods patched)\n")
-		} else {
-			b.WriteString("patch state: NOT fully applied\n")
+		dirRep := patcher.AnalyzeDir(loc)
+		fmt.Fprintf(&b, "patch state: %s\n", dirRep.Summary())
+		if dirRep.Verdict != patcher.VerdictPatched {
+			if dirRep.Verdict == patcher.VerdictBlocked {
+				fmt.Fprintf(&b, "patch blocked detail: %s\n", dirRep.BlockedDetail())
+			}
 			findings = append(findings, "Gate patch is not fully applied: run Patch (or AutoFix) on the current Muse version.")
 		}
 	} else {

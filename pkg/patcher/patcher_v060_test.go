@@ -6,8 +6,8 @@ import (
 )
 
 func TestV060PatchDefinitionsValid(t *testing.T) {
-	if len(DefaultAuthPatches) != 14 {
-		t.Fatalf("expected 14 DefaultAuthPatches entries, got %d", len(DefaultAuthPatches))
+	if len(DefaultAuthPatches) != 12 {
+		t.Fatalf("expected 12 DefaultAuthPatches entries, got %d", len(DefaultAuthPatches))
 	}
 	if len(DefaultRootPatches) != 2 {
 		t.Fatalf("expected 2 DefaultRootPatches entries, got %d", len(DefaultRootPatches))
@@ -47,12 +47,14 @@ func TestV060BytesMatchAt(t *testing.T) {
 	}
 }
 
-func TestV065MaskedMatchAndSupportedVersions(t *testing.T) {
-	if !IsSupportedVersion("6.27.0.0") || !IsSupportedVersion("6.36.100.0") {
-		t.Fatal("expected both 6.27.0.0 and 6.36.100.0 to be supported")
+func TestV065MaskedMatchAndEvidenceVersions(t *testing.T) {
+	// Evidence versions are a record only; acceptance is Analyze-gated
+	// (see gate_test.go). Unknown versions are not refused by version.
+	if !IsEvidenceVersion("6.27.0.0") || !IsEvidenceVersion("6.36.100.0") {
+		t.Fatal("expected both 6.27.0.0 and 6.36.100.0 to have recorded evidence")
 	}
-	if IsSupportedVersion("9.99.0.0") {
-		t.Fatal("unexpected support for unknown version")
+	if IsEvidenceVersion("9.99.0.0") {
+		t.Fatal("unexpected evidence record for unknown version")
 	}
 
 	// Wildcard byte at index 2 (shifted metadata token)
@@ -69,8 +71,8 @@ func TestV065MaskedMatchAndSupportedVersions(t *testing.T) {
 		if err != nil {
 			t.Fatalf("dry-run patch on 6.36.100.0 failed: %v", err)
 		}
-		if rep.MethodsCount != 22 {
-			t.Fatalf("expected 22 matched methods (16 gate + 6 telemetry) in 6.36.100.0, got %d", rep.MethodsCount)
+		if rep.MethodsCount != 60 {
+			t.Fatalf("expected 60 matched gates in 6.36.100.0, got %d", rep.MethodsCount)
 		}
 	}
 }

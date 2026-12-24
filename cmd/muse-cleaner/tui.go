@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/dalroot/muse-cleaner/pkg/proxy"
+	"github.com/dalroot/muse-cleaner/pkg/verdict"
 )
 
 // Modern full-screen TUI: raw console input (kernel32 ReadConsoleInputW),
@@ -143,13 +144,13 @@ const (
 
 type menuItem struct {
 	label string
-	run   func(progress func(stepEvent)) (string, error)
+	run   func(progress func(stepEvent)) (verdict.Report, error)
 	plain func() int // non-AutoFix actions run through CLI paths
 }
 
 func tuiMenuItems() []menuItem {
 	return []menuItem{
-		{label: "AutoFix + Launch Muse (one click)", run: runAutoFix},
+		{label: "AutoFix + Launch Muse (one click)", run: func(progress func(stepEvent)) (verdict.Report, error) { return runAutoFix(progress, false) }},
 		{label: "Doctor (check package, WebView2, proxy, endpoints)", plain: func() int { return runCLI("doctor", nil) }},
 		{label: "Verify Proxy (exit IP + live connection audit)", plain: func() int { return runCLI("proxy", []string{"verify"}) }},
 		{label: "Launch Muse with Smart Proxy", plain: func() int { return runCLI("launch", []string{"--verify"}) }},
@@ -246,19 +247,19 @@ func renderMenu(sel int, items []menuItem) {
 func runAutoFixScreen(c *console, item menuItem) {
 	events := make(chan stepEvent, 128)
 	done := make(chan struct {
-		verdict string
-		err     error
+		rep verdict.Report
+		err error
 	}, 1)
 	go func() {
-		verdict, err := item.run(func(ev stepEvent) { events <- ev })
+		rep, err := item.run(func(ev stepEvent) { events <- ev })
 		done <- struct {
-			verdict string
-			err     error
-		}{verdict, err}
+			rep verdict.Report
+			err error
+		}{rep, err}
 	}()
 	states := make([]string, len(autoFixSteps))
 	details := make([]string, len(autoFixSteps))
-	render := func(verdict string) {
+	render := func(text string, green bool) {
 		var b strings.Builder
 		b.WriteString("\x1b[2J\x1b[H")
 		b.WriteString(colAccent + "  AutoFix + Launch Muse" + colReset + "\r\n")
@@ -278,18 +279,22 @@ func runAutoFixScreen(c *console, item menuItem) {
 				b.WriteString(colDim + "      " + truncateLine(details[i], 100) + colReset + "\r\n")
 			}
 		}
-		if verdict != "" {
+		if text != "" {
 			b.WriteString("\r\n")
-			if strings.HasPrefix(verdict, "ALL GOOD") {
-				b.WriteString("  " + colOK + verdict + colReset + "\r\n")
-			} else {
-				b.WriteString("  " + colFail + verdict + colReset + "\r\n")
+			// Green only when every measurable section passes;
+			// admission stays unknown in the text either way.
+			color := colFail
+			if green {
+				color = colOK
+			}
+			for _, line := range strings.Split(text, "\n") {
+				b.WriteString("  " + color + line + colReset + "\r\n")
 			}
 			b.WriteString("\r\n" + colDim + "  Press any key to return to the menu" + colReset)
 		}
 		fmt.Print(b.String())
 	}
-	render("")
+	render("", false)
 	for {
 		select {
 		case ev := <-events:
@@ -309,7 +314,7 @@ func runAutoFixScreen(c *console, item menuItem) {
 					details[ev.Index-1] = ev.Detail
 				}
 			}
-			render("")
+			render("", false)
 		case res := <-done:
 			// Drain remaining events.
 		drain:
@@ -331,11 +336,11 @@ func runAutoFixScreen(c *console, item menuItem) {
 					break drain
 				}
 			}
-			verdict := res.verdict
-			if res.err != nil && verdict == "" {
-				verdict = "AutoFix stopped: " + res.err.Error()
+			text := renderAutoFixVerdictEN(res.rep)
+			if res.err != nil && res.rep.Headline == "" {
+				text = "AutoFix stopped: " + res.err.Error()
 			}
-			render(verdict)
+			render(text, res.rep.Green() && res.err == nil)
 			c.readKey()
 			return
 		}
