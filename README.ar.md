@@ -20,6 +20,9 @@
 
 <div dir="rtl">
 
+
+> 🤖 **وكلاء الذكاء الاصطناعي:** اقرأوا [مهارة وكيل Muse Cleaner](skills/muse-cleaner/SKILL.md) — التثبيت وAutoFix وDoctor والتراجع وحدود القبول الصادقة في ملف واحد.
+
 ---
 
 ## التنزيل
