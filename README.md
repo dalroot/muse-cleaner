@@ -37,6 +37,9 @@
 
 </div>
 
+
+> 🤖 **AI agents:** read the [Muse Cleaner agent skill](skills/muse-cleaner/SKILL.md) — install, AutoFix, Doctor, rollback, and honest admission limits in one file.
+
 ---
 
 ## Download & Verify
