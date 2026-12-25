@@ -121,7 +121,7 @@ GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H windowsgui" -o m
 ## الدعم
 
 - ⭐ ضع نجمة على هذا المستودع
-- تلغرام: [t.me/dallrep](https://t.me/dallrep) · [t.me/WildlandsGP](https://t.me/WildlandsGP)
+- تلغرام: [t.me/dallrep](https://t.me/dallrep) · [t.me/WILDLANDS](https://t.me/+CkWd_pB6kBs2NzI8)
 - X: [x.com/musepersian](https://x.com/musepersian)
 - الموقع: [dalroot.github.io/muse-cleaner-site](https://dalroot.github.io/muse-cleaner-site/)
 - التبرعات: [قسم الدعم في الموقع](https://dalroot.github.io/muse-cleaner-site/#donate)

@@ -148,7 +148,7 @@
 
 - ⭐ **ستاره دادن به مخزن** برای حمایت از پروژه
 - 🌍 **سایت رسمی:** [dalroot.github.io/muse-cleaner](https://dalroot.github.io/muse-cleaner/)
-- 📢 **تلگرام:** [t.me/dallrep](https://t.me/dallrep) · [t.me/WildlandsGP](https://t.me/WildlandsGP)
+- 📢 **تلگرام:** [t.me/dallrep](https://t.me/dallrep) · [t.me/WILDLANDS](https://t.me/+CkWd_pB6kBs2NzI8)
 - 𝕏 **ایکس (توییتر):** [x.com/musepersian](https://x.com/musepersian)
 - 🐛 **گزارش باگ و پیشنهاد:** [GitHub Issues](https://github.com/dalroot/muse-cleaner/issues)
 - ❤️ **حمایت مالی:** [dalroot.github.io/muse-cleaner/#donate](https://dalroot.github.io/muse-cleaner/#donate)

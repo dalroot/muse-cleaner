@@ -10,7 +10,7 @@ releases.
 
 Please report security issues privately first:
 
-- Telegram: https://t.me/dallrep (or the support group https://t.me/WildlandsGP)
+- Telegram: https://t.me/dallrep (or the support group https://t.me/+CkWd_pB6kBs2NzI8)
 - GitHub: open a private security advisory on this repository
   (Security → Advisories → Report a vulnerability)
 

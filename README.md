@@ -215,7 +215,7 @@ Changes to the firewall fence, patcher version gates, or launch path additionall
 
 - ⭐ **Star this repository** to support the project
 - 🌍 **Website:** [dalroot.github.io/muse-cleaner](https://dalroot.github.io/muse-cleaner/)
-- 📢 **Telegram:** [t.me/dallrep](https://t.me/dallrep) · [t.me/WildlandsGP](https://t.me/WildlandsGP)
+- 📢 **Telegram:** [t.me/dallrep](https://t.me/dallrep) · [t.me/WILDLANDS](https://t.me/+CkWd_pB6kBs2NzI8)
 - 𝕏 **X (Twitter):** [x.com/musepersian](https://x.com/musepersian)
 - 🐛 **Issues & ideas:** [GitHub Issues](https://github.com/dalroot/muse-cleaner/issues)
 - ❤️ **Donations:** [dalroot.github.io/muse-cleaner/#donate](https://dalroot.github.io/muse-cleaner/#donate)
