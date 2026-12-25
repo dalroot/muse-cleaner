@@ -38,6 +38,7 @@ type Exit struct {
 	Port     int    `json:"port"`
 	Method   string `json:"method"`
 	Password string `json:"password"`
+	Country  string `json:"country,omitempty"`
 }
 
 func (e Exit) addr() string { return net.JoinHostPort(e.Host, strconv.Itoa(e.Port)) }
@@ -276,14 +277,38 @@ type ProbeFunc func(exit Exit, timeout time.Duration) (time.Duration, error)
 // PickExit probes every exit concurrently with the real TLS Probe and returns
 // the fastest healthy one. All exits failing is an error (fail-closed).
 func PickExit(exits []Exit, timeout time.Duration) (Exit, time.Duration, error) {
-	return PickExitWithProbe(exits, timeout, Probe)
+	return PickExitForMarketsWithProbe(exits, timeout, nil, Probe)
+}
+
+// PickExitForMarkets probes exits whose Country (when set) satisfies allowed
+// and returns the fastest healthy one. Exits with an empty Country remain
+// eligible until all configs carry country metadata.
+func PickExitForMarkets(exits []Exit, timeout time.Duration, allowed func(country string) bool) (Exit, time.Duration, error) {
+	return PickExitForMarketsWithProbe(exits, timeout, allowed, Probe)
 }
 
 // PickExitWithProbe probes every exit concurrently using probe and returns
 // the fastest healthy one.
 func PickExitWithProbe(exits []Exit, timeout time.Duration, probe ProbeFunc) (Exit, time.Duration, error) {
+	return PickExitForMarketsWithProbe(exits, timeout, nil, probe)
+}
+
+// PickExitForMarketsWithProbe filters exits by allowed(e.Country) when both
+// allowed and e.Country are non-empty, probes them concurrently, and returns
+// the fastest healthy one.
+func PickExitForMarketsWithProbe(exits []Exit, timeout time.Duration, allowed func(country string) bool, probe ProbeFunc) (Exit, time.Duration, error) {
 	if len(exits) == 0 {
 		return Exit{}, 0, errors.New("no exits configured")
+	}
+	var candidates []Exit
+	for _, e := range exits {
+		if allowed != nil && strings.TrimSpace(e.Country) != "" && !allowed(e.Country) {
+			continue
+		}
+		candidates = append(candidates, e)
+	}
+	if len(candidates) == 0 {
+		return Exit{}, 0, errors.New("no exits in an allowed market")
 	}
 	if probe == nil {
 		probe = Probe
@@ -293,8 +318,8 @@ func PickExitWithProbe(exits []Exit, timeout time.Duration, probe ProbeFunc) (Ex
 		d    time.Duration
 		err  error
 	}
-	ch := make(chan res, len(exits))
-	for _, e := range exits {
+	ch := make(chan res, len(candidates))
+	for _, e := range candidates {
 		go func(e Exit) {
 			d, err := probe(e, timeout)
 			ch <- res{e, d, err}
@@ -302,7 +327,7 @@ func PickExitWithProbe(exits []Exit, timeout time.Duration, probe ProbeFunc) (Ex
 	}
 	var best *res
 	var lastErr error
-	for range exits {
+	for range candidates {
 		r := <-ch
 		if r.err != nil {
 			lastErr = r.err
@@ -474,17 +499,44 @@ func (s *Server) serveSOCKS(c net.Conn) {
 	if _, err := c.Write([]byte{0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0, 0}); err != nil {
 		return
 	}
-	_ = c.SetDeadline(time.Time{})
+	// Apply a sliding idle deadline on both sides so a blackholed exit
+	// cannot hold a slot in the 256-connection pool forever.
+	const relayIdleTimeout = 5 * time.Minute
+	rc := &idleConn{Conn: c, idle: relayIdleTimeout}
+	ru := &idleConn{Conn: up, idle: relayIdleTimeout}
 	done := make(chan struct{}, 2)
 	go func() {
 		defer func() { _ = recover() }()
-		io.Copy(up, c)
+		_, _ = io.Copy(ru, rc)
 		done <- struct{}{}
 	}()
 	go func() {
 		defer func() { _ = recover() }()
-		io.Copy(c, up)
+		_, _ = io.Copy(rc, ru)
 		done <- struct{}{}
 	}()
 	<-done
+	// Give the opposite direction a brief drain window before defer closes both.
+	_ = c.SetDeadline(time.Now().Add(2 * time.Second))
+	_ = up.SetDeadline(time.Now().Add(2 * time.Second))
+	<-done
+}
+
+type idleConn struct {
+	net.Conn
+	idle time.Duration
+}
+
+func (ic *idleConn) Read(p []byte) (int, error) {
+	if ic.idle > 0 {
+		_ = ic.Conn.SetReadDeadline(time.Now().Add(ic.idle))
+	}
+	return ic.Conn.Read(p)
+}
+
+func (ic *idleConn) Write(p []byte) (int, error) {
+	if ic.idle > 0 {
+		_ = ic.Conn.SetWriteDeadline(time.Now().Add(ic.idle))
+	}
+	return ic.Conn.Write(p)
 }

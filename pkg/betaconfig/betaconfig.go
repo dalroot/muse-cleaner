@@ -12,8 +12,11 @@ package betaconfig
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +28,11 @@ import (
 
 	"github.com/dalroot/muse-cleaner/pkg/internalproxy"
 )
+
+// SigningPublicKeyHex holds the hex-encoded 32-byte Ed25519 public key once
+// server-side signing is provisioned. When non-empty, Decrypt requires a valid
+// Ed25519 signature on every config payload.
+const SigningPublicKeyHex = ""
 
 // Blob URLs, primary then fallback. Both serve the identical encrypted
 // blob; neither contains anything readable without the key.
@@ -57,8 +65,74 @@ func key() []byte {
 
 // Config is the decrypted payload. Exits carry secrets: never log it.
 type Config struct {
-	Version int                  `json:"version"`
-	Exits   []internalproxy.Exit `json:"exits"`
+	Version   int                  `json:"version"`
+	ExpiresAt string               `json:"expiresAt,omitempty"`
+	Signature string               `json:"sig,omitempty"`
+	Exits     []internalproxy.Exit `json:"exits"`
+}
+
+// canonicalSignPayload returns the deterministic JSON bytes covered by Signature.
+func (c Config) canonicalSignPayload() ([]byte, error) {
+	unsigned := struct {
+		Version   int                  `json:"version"`
+		ExpiresAt string               `json:"expiresAt,omitempty"`
+		Exits     []internalproxy.Exit `json:"exits"`
+	}{
+		Version:   c.Version,
+		ExpiresAt: c.ExpiresAt,
+		Exits:     c.Exits,
+	}
+	return json.Marshal(unsigned)
+}
+
+// Sign attaches an Ed25519 signature to the config payload.
+func (c *Config) Sign(priv ed25519.PrivateKey) error {
+	if len(priv) != ed25519.PrivateKeySize {
+		return errors.New("invalid ed25519 private key length")
+	}
+	payload, err := c.canonicalSignPayload()
+	if err != nil {
+		return err
+	}
+	c.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, payload))
+	return nil
+}
+
+// Verify checks Ed25519 signature (when pub is provided), expiry (when ExpiresAt
+// is set), and anti-rollback version floor (when minVersion > 0).
+func (c Config) Verify(pub ed25519.PublicKey, now time.Time, minVersion int) error {
+	if minVersion > 0 && c.Version < minVersion {
+		return fmt.Errorf("config version %d is older than minimum %d (rollback rejected)", c.Version, minVersion)
+	}
+	if c.ExpiresAt != "" {
+		exp, err := time.Parse(time.RFC3339, c.ExpiresAt)
+		if err != nil {
+			return fmt.Errorf("invalid config expiresAt: %w", err)
+		}
+		if now.After(exp) {
+			return fmt.Errorf("config expired at %s", c.ExpiresAt)
+		}
+	}
+	if len(pub) > 0 {
+		if len(pub) != ed25519.PublicKeySize {
+			return errors.New("invalid ed25519 public key length")
+		}
+		if c.Signature == "" {
+			return errors.New("config missing required Ed25519 signature")
+		}
+		sig, err := base64.StdEncoding.DecodeString(c.Signature)
+		if err != nil {
+			return fmt.Errorf("invalid config signature encoding: %w", err)
+		}
+		payload, err := c.canonicalSignPayload()
+		if err != nil {
+			return err
+		}
+		if !ed25519.Verify(pub, payload, sig) {
+			return errors.New("config Ed25519 signature verification failed")
+		}
+	}
+	return nil
 }
 
 // Encrypt packs a config for upload to the Worker/Pages. Used by the
@@ -106,6 +180,17 @@ func Decrypt(blob []byte) (Config, error) {
 	}
 	if len(cfg.Exits) == 0 {
 		return cfg, errors.New("config has no exits")
+	}
+	var pub ed25519.PublicKey
+	if SigningPublicKeyHex != "" {
+		rawPub, err := hex.DecodeString(SigningPublicKeyHex)
+		if err != nil {
+			return cfg, fmt.Errorf("invalid SigningPublicKeyHex: %w", err)
+		}
+		pub = ed25519.PublicKey(rawPub)
+	}
+	if err := cfg.Verify(pub, time.Now().UTC(), 0); err != nil {
+		return cfg, err
 	}
 	return cfg, nil
 }

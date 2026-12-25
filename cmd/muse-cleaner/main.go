@@ -1048,7 +1048,7 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 	}
 
 	run()
-	docRep := doctor.Run(true, false)
+	docRep := doctor.RunWithProxy(true, false, proxyURL)
 	if docRep.Package.PackageFullName == "" {
 		fail("Muse package not found; install Muse first")
 		return finish("NOT FIXED: Muse package missing.", fmt.Errorf("Muse package missing"))

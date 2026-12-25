@@ -77,6 +77,13 @@ var blockMarkers = []string{
 // unless allowDirect is set, in which case they leave from the real IP and
 // the caller must have warned the user.
 func Run(probeEndpoints, allowDirect bool) *Report {
+	return RunWithProxy(probeEndpoints, allowDirect, "")
+}
+
+// RunWithProxy is like Run, but when overrideProxy is non-empty it probes
+// Meta endpoints through that proxy URL instead of detected[0] (used when
+// the internal proxy or an explicit proxy override is active).
+func RunWithProxy(probeEndpoints, allowDirect bool, overrideProxy string) *Report {
 	rep := &Report{
 		Package:     InspectPackage(),
 		MuseRunning: IsMuseRunning(),
@@ -87,8 +94,9 @@ func Run(probeEndpoints, allowDirect bool) *Report {
 	rep.WebView2Found, rep.WebView2Version = proxy.WebView2Version()
 	rep.LocalProxies = proxy.DetectLocalProxies(250 * time.Millisecond)
 	rep.TUNAdapters = proxy.DetectTUNAdapters()
-	// Unified proxy choice: same selection launch/AutoFix use (detected[0]).
-	if len(rep.LocalProxies) > 0 {
+	if strings.TrimSpace(overrideProxy) != "" {
+		rep.ActiveProxyUsed = strings.TrimSpace(overrideProxy)
+	} else if len(rep.LocalProxies) > 0 {
 		rep.ActiveProxyUsed = rep.LocalProxies[0].URL()
 	}
 	rep.FunnelState = ReadFunnelState(rep.DataDir)

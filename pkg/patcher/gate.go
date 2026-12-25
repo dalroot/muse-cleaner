@@ -12,7 +12,7 @@ import (
 // code path may accept or refuse a build because of its version string.
 // An unknown version is patchable when Analyze matches every gate; a known
 // version is refused when Analyze reports missing/ambiguous gates.
-var EvidenceVersions = []string{"6.27.0.0", "6.36.100.0"}
+var EvidenceVersions = []string{"6.27.0.0", "6.36.100.0", "7.16.0.0"}
 
 // IsEvidenceVersion reports whether v is a build with recorded gate
 // evidence. It must never be used as an accept/refuse gate.

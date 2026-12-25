@@ -97,7 +97,7 @@ func lastElevatedLogLine() string {
 // (P0-4). Muse's WebView2 is constrained by the per-app policy
 // (--proxy-server for Muse.Root.exe) and watched by the live audit,
 // which attributes WebView2 processes by parent PID.
-func forceTargets(installLoc string) []string {
+func forceTargets(installLoc string) ([]string, error) {
 	seen := map[string]bool{}
 	var targets []string
 	add := func(p string) {
@@ -107,14 +107,20 @@ func forceTargets(installLoc string) []string {
 			targets = append(targets, p)
 		}
 	}
-	_ = filepath.WalkDir(installLoc, func(path string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.EqualFold(filepath.Ext(path), ".exe") {
+	err := filepath.WalkDir(installLoc, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && strings.EqualFold(filepath.Ext(path), ".exe") {
 			add(path)
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, fmt.Errorf("walk %s for fence targets: %w", installLoc, err)
+	}
 	sort.Strings(targets)
-	return targets
+	return targets, nil
 }
 
 // werTargets returns the Windows Error Reporting executables.
@@ -474,14 +480,33 @@ func removeFence(prefix string) ([]string, error) {
 		return nil, err
 	}
 	var removed []string
+	var removeErrs []string
 	for _, r := range existing {
 		if strings.HasPrefix(r.Name, prefix) {
-			if err := s.removeRule(r.Name); err == nil {
+			if err := s.removeRule(r.Name); err != nil {
+				removeErrs = append(removeErrs, fmt.Sprintf("%s: %v", r.Name, err))
+			} else {
 				removed = append(removed, r.Name)
 			}
 		}
 	}
 	sort.Strings(removed)
+	if len(removeErrs) > 0 {
+		return removed, fmt.Errorf("failed to remove firewall rule(s): %s", strings.Join(removeErrs, "; "))
+	}
+	after, err := s.listRules()
+	if err != nil {
+		return removed, fmt.Errorf("verify fence removal: %w", err)
+	}
+	var remaining []string
+	for _, r := range after {
+		if strings.HasPrefix(r.Name, prefix) {
+			remaining = append(remaining, r.Name)
+		}
+	}
+	if len(remaining) > 0 {
+		return removed, fmt.Errorf("fence removal incomplete; remaining rule(s): %s", strings.Join(remaining, ", "))
+	}
 	return removed, nil
 }
 
@@ -523,7 +548,10 @@ func ForceProxyOn(installLoc string) ([]string, error) {
 			return nil, err
 		}
 	}
-	targets := forceTargets(installLoc)
+	targets, err := forceTargets(installLoc)
+	if err != nil {
+		return nil, err
+	}
 	if len(targets) == 0 {
 		return nil, fmt.Errorf("no Muse executables found under %s", installLoc)
 	}
@@ -540,7 +568,10 @@ func VerifyForceProxy(installLoc string) error {
 			return err
 		}
 	}
-	targets := forceTargets(installLoc)
+	targets, err := forceTargets(installLoc)
+	if err != nil {
+		return err
+	}
 	rules := fenceRules(forceRulePrefix)
 	byExe := map[string]fwRule{}
 	for _, r := range rules {
@@ -561,13 +592,16 @@ func VerifyForceProxy(installLoc string) error {
 	return nil
 }
 
-// ForceProxyOff removes every MuseCleaner force-proxy rule.
+// ForceProxyOff removes every MuseCleaner force-proxy rule and verifies none remain.
 func ForceProxyOff() ([]string, error) {
 	if !IsElevated() {
 		if err := elevateSelf("proxy", "force", "off"); err != nil {
 			return nil, err
 		}
-		return []string{"(removed in elevated run)"}, nil
+		if rem := fenceRules(forceRulePrefix); len(rem) > 0 {
+			return nil, fmt.Errorf("elevated fence removal incomplete; %d rule(s) remain", len(rem))
+		}
+		return []string{"(removed and verified in elevated run)"}, nil
 	}
 	return removeFence(forceRulePrefix)
 }

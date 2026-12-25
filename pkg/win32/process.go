@@ -1,7 +1,9 @@
 package win32
 
 import (
+	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -13,6 +15,7 @@ var (
 	procProcess32NextW  = kernel32.NewProc("Process32NextW")
 	procOpenProcess     = kernel32.NewProc("OpenProcess")
 	procQueryFullImage  = kernel32.NewProc("QueryFullProcessImageNameW")
+	procGetProcessTimes = kernel32.NewProc("GetProcessTimes")
 	procTerminate       = kernel32.NewProc("TerminateProcess")
 	procEnumWindows     = user32.NewProc("EnumWindows")
 	procGetWindowThread = user32.NewProc("GetWindowThreadProcessId")
@@ -29,10 +32,11 @@ const (
 
 // ProcessInfo is one process from a Toolhelp32 snapshot.
 type ProcessInfo struct {
-	PID       uint32
-	ParentPID uint32
-	Name      string // image base name, e.g. Muse.Root.exe
-	Path      string // full image path when readable
+	PID          uint32
+	ParentPID    uint32
+	Name         string // image base name, e.g. Muse.Root.exe
+	Path         string // full image path when readable
+	CreationTime uint64 // FILETIME ticks when readable (0 if inaccessible)
 }
 
 // ListProcesses returns a Toolhelp32 snapshot with full image paths where
@@ -64,27 +68,37 @@ func ListProcesses() []ProcessInfo {
 			ParentPID: entry.ParentProcessID,
 			Name:      utf16Str(entry.ExeFile[:]),
 		}
-		p.Path = ProcessImagePath(p.PID)
+		p.Path, p.CreationTime = processIdentity(p.PID)
 		out = append(out, p)
 		r, _, _ = procProcess32NextW.Call(snap, uintptr(unsafe.Pointer(&entry)))
 	}
 	return out
 }
 
-// ProcessImagePath returns the full image path for a PID, or "".
-func ProcessImagePath(pid uint32) string {
+func processIdentity(pid uint32) (string, uint64) {
 	h, _, _ := procOpenProcess.Call(processQueryLimited, 0, uintptr(pid))
 	if h == 0 {
-		return ""
+		return "", 0
 	}
 	defer procCloseHandle.Call(h)
+	var path string
 	buf := make([]uint16, 1024)
 	size := uint32(len(buf))
 	r, _, _ := procQueryFullImage.Call(h, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)))
-	if r == 0 {
-		return ""
+	if r != 0 {
+		path = utf16Str(buf[:size])
 	}
-	return utf16Str(buf[:size])
+	var ct, et, kt, ut uint64
+	if ok, _, _ := procGetProcessTimes.Call(h, uintptr(unsafe.Pointer(&ct)), uintptr(unsafe.Pointer(&et)), uintptr(unsafe.Pointer(&kt)), uintptr(unsafe.Pointer(&ut))); ok != 0 {
+		return path, ct
+	}
+	return path, 0
+}
+
+// ProcessImagePath returns the full image path for a PID, or "".
+func ProcessImagePath(pid uint32) string {
+	p, _ := processIdentity(pid)
+	return p
 }
 
 // IsImageRunning reports whether any process with the image base name runs.
@@ -137,8 +151,11 @@ func processTree(roots []uint32, all []ProcessInfo) []uint32 {
 	return order
 }
 
-var enumTargetPIDs map[uint32]bool
-var enumWindows []uintptr
+var (
+	enumMu         sync.Mutex
+	enumTargetPIDs map[uint32]bool
+	enumWindows    []uintptr
+)
 
 func enumWindowsCallback(hwnd uintptr, _ uintptr) uintptr {
 	var pid uint32
@@ -168,8 +185,13 @@ func CloseProcessTree(images ...string) []uint32 {
 		return nil
 	}
 	tree := processTree(roots, all)
+	byPID := make(map[uint32]ProcessInfo, len(all))
+	for _, p := range all {
+		byPID[p.PID] = p
+	}
 
 	// Graceful: WM_CLOSE to windows owned by tree processes.
+	enumMu.Lock()
 	enumTargetPIDs = map[uint32]bool{}
 	for _, pid := range tree {
 		enumTargetPIDs[pid] = true
@@ -177,10 +199,13 @@ func CloseProcessTree(images ...string) []uint32 {
 	enumWindows = nil
 	cb := syscall.NewCallback(enumWindowsCallback)
 	procEnumWindows.Call(cb, 0)
-	for _, hwnd := range enumWindows {
+	windowsToClose := append([]uintptr(nil), enumWindows...)
+	enumTargetPIDs = nil
+	enumWindows = nil
+	enumMu.Unlock()
+	for _, hwnd := range windowsToClose {
 		procPostMessageW.Call(hwnd, wmClose, 0, 0)
 	}
-	enumTargetPIDs = nil
 
 	deadline := time.Now().Add(4 * time.Second)
 	for time.Now().Before(deadline) {
@@ -197,15 +222,27 @@ func CloseProcessTree(images ...string) []uint32 {
 		time.Sleep(150 * time.Millisecond)
 	}
 
-	// Force: terminate children first (tree is already children-first).
+	// Force: terminate children first (tree is already children-first),
+	// revalidating PID identity (creation time + base name) to guard
+	// against PID reuse between snapshot and termination.
+	var terminated []uint32
 	for _, pid := range tree {
+		orig := byPID[pid]
+		curPath, curCT := processIdentity(pid)
+		if orig.CreationTime != 0 && curCT != 0 && curCT != orig.CreationTime {
+			continue
+		}
+		if orig.Name != "" && curPath != "" && !strings.EqualFold(filepath.Base(curPath), orig.Name) {
+			continue
+		}
 		h, _, _ := procOpenProcess.Call(processTerminate, 0, uintptr(pid))
 		if h != 0 {
 			procTerminate.Call(h, 1)
 			procCloseHandle.Call(h)
+			terminated = append(terminated, pid)
 		}
 	}
-	return tree
+	return terminated
 }
 
 func enumAlive(pid uint32, tree []uint32) bool {

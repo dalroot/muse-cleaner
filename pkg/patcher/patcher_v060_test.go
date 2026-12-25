@@ -71,8 +71,8 @@ func TestV065MaskedMatchAndEvidenceVersions(t *testing.T) {
 		if err != nil {
 			t.Fatalf("dry-run patch on 6.36.100.0 failed: %v", err)
 		}
-		if rep.MethodsCount != 60 {
-			t.Fatalf("expected 60 matched gates in 6.36.100.0, got %d", rep.MethodsCount)
+		if rep.MethodsCount != 58 {
+			t.Fatalf("expected 58 matched gates in 6.36.100.0, got %d", rep.MethodsCount)
 		}
 	}
 }

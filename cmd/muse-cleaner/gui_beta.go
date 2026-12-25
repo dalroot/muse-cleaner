@@ -59,9 +59,6 @@ func openWelcomeIfConfigured() {
 }
 
 func markInternalProxyState(fenceApplied, envApplied bool) {
-	if !internalProxyEnabled() {
-		return
-	}
 	betaMu.Lock()
 	betaFenceApplied = fenceApplied
 	betaEnvApplied = envApplied
@@ -126,12 +123,33 @@ func (g *guiState) jobPing() {
 	}
 
 	go func() {
-		urlStr, err := ensureInternalProxy()
-		if err != nil {
-			failPing(err)
+		// Ping is strictly read-only: never call stopInternalProxy (which
+		// closes Muse and removes the firewall fence) on a failed probe.
+		betaMu.Lock()
+		srv := betaServer
+		betaMu.Unlock()
+		if srv == nil {
+			cfg, _, err := betaconfig.Fetch(nil)
+			if err != nil {
+				failPing(err)
+				return
+			}
+			_, d, err := internalproxy.PickExitForMarkets(cfg.Exits, 6*time.Second, envsync.WindowsAppAvailable)
+			if err != nil {
+				failPing(err)
+				return
+			}
+			ms := int(d.Milliseconds())
+			logRunLine("ping OK: %d ms (exit TLS probe, read-only)", ms)
+			g.mu.Lock()
+			g.pingBusy = false
+			g.pingText = fmt.Sprintf("%d ms", ms)
+			g.pingKind = 1
+			g.mu.Unlock()
+			g.setVerdict(fmt.Sprintf(S().PingResult, num(ms)), 1)
 			return
 		}
-		u, err := url.Parse(urlStr)
+		u, err := url.Parse(srv.URL())
 		if err != nil {
 			failPing(err)
 			return
@@ -166,6 +184,18 @@ func (g *guiState) jobPing() {
 // WebView2 policy, remove the fence and restore env, switch OFF.
 func (g *guiState) jobStop() {
 	go func() {
+		g.mu.Lock()
+		if g.running {
+			g.mu.Unlock()
+			return
+		}
+		g.running = true
+		g.mu.Unlock()
+		defer func() {
+			g.mu.Lock()
+			g.running = false
+			g.mu.Unlock()
+		}()
 		setInternalProxyEnabled(false) // stops the core and restores state
 		g.setVerdict(S().Stopped, 1)
 		g.invalidateAll()
@@ -216,7 +246,7 @@ func ensureInternalProxy() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	exit, _, err := internalproxy.PickExit(cfg.Exits, 6*time.Second)
+	exit, _, err := internalproxy.PickExitForMarkets(cfg.Exits, 6*time.Second, envsync.WindowsAppAvailable)
 	if err != nil {
 		return "", err
 	}

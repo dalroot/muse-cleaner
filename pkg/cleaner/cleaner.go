@@ -63,9 +63,11 @@ func MusePackageDataPaths() []string {
 }
 
 // CloseMuseForClean closes the Muse process tree so profile files are not
-// locked during session/deep cleans.
+// locked during session/deep cleans. Only Muse-specific image names are
+// passed as roots; descendants such as sandbox.exe and createdump.exe are
+// closed via the parent-child tree without touching unrelated apps.
 func CloseMuseForClean() {
-	win32.CloseProcessTree("Muse.Root.exe", "Muse.ChromeHost.exe", "Muse.FileWorker.exe", "sandbox.exe", "createdump.exe")
+	win32.CloseProcessTree("Muse.Root.exe", "Muse.ChromeHost.exe", "Muse.FileWorker.exe")
 }
 
 // SurgicalClean clears targeted cache (and optionally auth/session) files

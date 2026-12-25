@@ -86,24 +86,42 @@ func museProcessPIDs() map[int]string {
 	}
 	procs := win32.ListProcesses()
 	pids := map[int]string{}
+	ctimes := map[int]uint64{}
 	for _, p := range procs {
 		lowerName := strings.ToLower(p.Name)
 		lowerPath := strings.ToLower(p.Path)
 		byPath := lowerLoc != "" && lowerPath != "" && strings.HasPrefix(lowerPath, lowerLoc)
 		if byPath || museImageNames[lowerName] {
 			pids[int(p.PID)] = p.Name
+			ctimes[int(p.PID)] = p.CreationTime
 		}
 	}
-	// Generic-named children count only when their parent is Muse
-	// (WebView2 instances of other apps stay out of the audit).
-	for _, p := range procs {
-		if _, ok := pids[int(p.PID)]; ok {
-			continue
-		}
-		if genericChildNames[strings.ToLower(p.Name)] {
-			if _, parentIsMuse := pids[int(p.ParentPID)]; parentIsMuse {
-				pids[int(p.PID)] = p.Name
+	// Generic-named children (and multi-hop grandchildren such as WebView2's
+	// network service) count only when an ancestor is Muse, using a fixed-point
+	// pass so Toolhelp32 snapshot ordering never drops grandchildren, and
+	// verifying child creation time >= parent creation time against PID reuse.
+	for {
+		added := false
+		for _, p := range procs {
+			if _, ok := pids[int(p.PID)]; ok {
+				continue
 			}
+			if !genericChildNames[strings.ToLower(p.Name)] {
+				continue
+			}
+			parentCT, parentIsMuse := ctimes[int(p.ParentPID)]
+			if !parentIsMuse {
+				continue
+			}
+			if p.CreationTime != 0 && parentCT != 0 && p.CreationTime < parentCT {
+				continue
+			}
+			pids[int(p.PID)] = p.Name
+			ctimes[int(p.PID)] = p.CreationTime
+			added = true
+		}
+		if !added {
+			break
 		}
 	}
 	return pids
