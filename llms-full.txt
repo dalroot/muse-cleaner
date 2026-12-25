@@ -1,0 +1,34 @@
+# Muse Cleaner
+
+> One-click, leak-free Muse entry on Windows. Proxy fence, timezone/locale sync, targeted gate patches and a live connection audit. Current release: v0.8.6. Open source (AGPL-3.0).
+
+## Download
+- [Latest release v0.8.6](https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.6): GUI and CLI for Windows x64, SHA256SUMS, Muse 7.17 installer and Windows App Runtime.
+- [GUI (recommended)](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.6/muse-cleaner-v0.8.6-gui.exe)
+
+## For AI agents
+- [Agent skill (SKILL.md)](https://raw.githubusercontent.com/dalroot/muse-cleaner/main/skills/muse-cleaner/SKILL.md): how an AI agent installs, runs, verifies and rolls back Muse Cleaner.
+- [Full agent map](https://dalroot.github.io/muse-cleaner/llms-full.txt)
+
+## Source and docs
+- [Repository](https://github.com/dalroot/muse-cleaner)
+- [README (English)](https://github.com/dalroot/muse-cleaner/blob/main/README.md)
+- [README (Persian)](https://github.com/dalroot/muse-cleaner/blob/main/README.fa.md)
+- [README (Arabic)](https://github.com/dalroot/muse-cleaner/blob/main/README.ar.md)
+
+## Honesty limits
+- Server admission is UNKNOWN and is Meta's decision. Muse Cleaner removes local false refusals and leaks; it does not and cannot guarantee passing a server gate, waitlist or sanctions check.
+- Clean Session can destroy a carrying session; never run it without informed choice and backup.
+- The internal proxy does not connect directly from Iran on every network; use a tunnel VPN or your own V2Ray client in that case.
+
+## What it does
+Muse Cleaner finds a working exit (local proxy, tunnel VPN such as Proton/Windscribe/Nord, V2Ray clients, or its internal proxy), firewall-fences Muse so no connection bypasses the exit, syncs timezone, locale and GeoID with the exit country, applies targeted byte patches to local gate checks (67-gate audit in v0.8.6), restarts Muse, and live-audits connections for bypass or UDP leaks. Changes are reversible with a clean rollback that restores prior system proxy, environment and firewall state.
+
+## Verify
+A green result means the connection path and local gates are clean and zero bypass connections were seen. It does not mean the server admitted the account; admission stays UNKNOWN until Meta's server decides.
+
+## Doctor
+The built-in Doctor probes endpoints and classifies refusals (exit IP, account, platform, client) with an honest next step instead of a dead-end error.
+
+## Anonymous reports
+Users may send an anonymous in-app report with the full log and Muse/Windows versions, with consent and preview. No IP or personal information is included.
