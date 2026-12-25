@@ -43,3 +43,11 @@ func TestRegValueRoundTripScratchKey(t *testing.T) {
 		t.Fatal("bogus locale must not resolve")
 	}
 }
+
+func TestCreateKeyPoliciesWebView2NonAdmin(t *testing.T) {
+	k, err := CreateKey(HKCU, `SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`)
+	if err != nil {
+		t.Fatalf("CreateKey WebView2 policy failed: %v", err)
+	}
+	k.Close()
+}

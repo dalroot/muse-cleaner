@@ -174,9 +174,10 @@ func buildGlobalizationPlan(geo *GeoProfile, info localeInfoFunc) ([]regAssignme
 			return nil, fmt.Errorf("GetLocaleInfoEx(%q, 0x%x) failed for %s; refusing partial sync", geo.Locale, fv.lctype, fv.name)
 		}
 		if fv.name == "Locale" {
-			// Registry stores the LCID as zero-padded hex; the API
-			// returns it as a decimal string.
-			lcid, err := strconv.Atoi(strings.TrimSpace(v))
+			// GetLocaleInfoEx(LOCALE_ILANGUAGE) returns a hexadecimal LCID
+			// string (e.g. "0809" for en-GB, "0c07" for de-AT); registry
+			// stores it zero-padded to 8 hex digits.
+			lcid, err := strconv.ParseUint(strings.TrimSpace(v), 16, 32)
 			if err != nil {
 				return nil, fmt.Errorf("locale LCID %q unparsable: %w", v, err)
 			}

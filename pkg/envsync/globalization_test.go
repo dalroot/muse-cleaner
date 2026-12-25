@@ -10,8 +10,8 @@ import (
 )
 
 func fakeLocaleInfo(locale string, lctype uint32) (string, bool) {
-	if lctype == 0x00000001 { // LOCALE_ILANGUAGE decimal LCID for en-GB
-		return "2057", true
+	if lctype == 0x00000001 { // LOCALE_ILANGUAGE hex LCID for en-GB
+		return "0809", true
 	}
 	return fmt.Sprintf("v%x", lctype), true
 }
@@ -85,6 +85,57 @@ func TestValidateGeoProfileFailClosed(t *testing.T) {
 	if _, err := buildGlobalizationPlan(testGeo(), func(string, uint32) (string, bool) { return "", false }); err == nil {
 		t.Fatal("expected error when GetLocaleInfoEx fails")
 	}
+}
+
+func TestBuildGlobalizationPlanHexLCID(t *testing.T) {
+	geoAT := &GeoProfile{CountryCode: "AT", WindowsTimezone: "W. Europe Standard Time", Locale: "de-AT", GeoID: 14}
+	plan, err := buildGlobalizationPlan(geoAT, func(locale string, lctype uint32) (string, bool) {
+		if lctype == 0x00000001 {
+			return "0c07", true
+		}
+		return fmt.Sprintf("v%x", lctype), true
+	})
+	if err != nil {
+		t.Fatalf("de-AT hex LCID 0c07 failed: %v", err)
+	}
+	var gotLocale string
+	for _, a := range plan {
+		if a.Key == intlKey && a.Name == "Locale" {
+			gotLocale = decodeRegString(a.Data)
+			break
+		}
+	}
+	if gotLocale != "00000c07" {
+		t.Fatalf("Locale LCID = %q, want 00000c07", gotLocale)
+	}
+
+	// Non-hex LCID must fail closed.
+	if _, err := buildGlobalizationPlan(geoAT, func(locale string, lctype uint32) (string, bool) {
+		if lctype == 0x00000001 {
+			return "zzzz", true
+		}
+		return fmt.Sprintf("v%x", lctype), true
+	}); err == nil {
+		t.Fatal("expected error for non-hex LCID")
+	}
+}
+
+func TestBuildGlobalizationPlanRealOSHexLCID(t *testing.T) {
+	geoAT := &GeoProfile{CountryCode: "AT", WindowsTimezone: "W. Europe Standard Time", Locale: "de-AT", GeoID: 14}
+	plan, err := buildGlobalizationPlan(geoAT, nil)
+	if err != nil {
+		t.Fatalf("real OS buildGlobalizationPlan(de-AT) failed: %v", err)
+	}
+	for _, a := range plan {
+		if a.Key == intlKey && a.Name == "Locale" {
+			got := decodeRegString(a.Data)
+			if got != "00000c07" {
+				t.Fatalf("real OS de-AT Locale LCID = %q, want 00000c07", got)
+			}
+			return
+		}
+	}
+	t.Fatal("Locale assignment missing from plan")
 }
 
 type fakeStore struct {

@@ -48,6 +48,7 @@ const (
 
 	keyRead      = 0x20019 // KEY_READ
 	keyWrite     = 0x20006 // KEY_WRITE
+	keyReadWrite = keyRead | keyWrite
 	keyAllAccess = 0xF003F
 
 	regSZ    = 1
@@ -74,7 +75,7 @@ type RegKey uintptr
 func OpenKey(root uintptr, path string, write bool) (RegKey, error) {
 	access := uintptr(keyRead)
 	if write {
-		access = keyAllAccess
+		access = keyReadWrite
 	}
 	var h uintptr
 	r, _, _ := procRegOpenKeyExW.Call(root, uintptr(unsafe.Pointer(utf16Ptr(path))), 0, access, uintptr(unsafe.Pointer(&h)))
@@ -88,7 +89,7 @@ func OpenKey(root uintptr, path string, write bool) (RegKey, error) {
 func CreateKey(root uintptr, path string) (RegKey, error) {
 	var h uintptr
 	var disp uint32
-	r, _, _ := procRegCreateKeyExW.Call(root, uintptr(unsafe.Pointer(utf16Ptr(path))), 0, 0, 0, keyAllAccess, 0, uintptr(unsafe.Pointer(&h)), uintptr(unsafe.Pointer(&disp)))
+	r, _, _ := procRegCreateKeyExW.Call(root, uintptr(unsafe.Pointer(utf16Ptr(path))), 0, 0, 0, keyReadWrite, 0, uintptr(unsafe.Pointer(&h)), uintptr(unsafe.Pointer(&disp)))
 	if r != errorSuccess {
 		return 0, fmt.Errorf("RegCreateKeyEx %s failed: %d", path, r)
 	}

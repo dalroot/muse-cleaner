@@ -213,6 +213,9 @@ func runCLI(cmd string, args []string) int {
 		for _, e := range res.Env {
 			fmt.Printf("Env: %s\n", e)
 		}
+		for _, w := range res.Warnings {
+			fmt.Printf("Warning: %s\n", w)
+		}
 		fmt.Printf("Launched: %v\n", res.Launched)
 		if *verify && res.Launched {
 			port := proxyPortFromURL(proxyURL)
@@ -1169,7 +1172,9 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 		rollback()
 		return finish("NOT FIXED: launch failed.", err)
 	}
-	_ = res
+	for _, w := range res.Warnings {
+		info("warn: %s", w)
+	}
 	ok("Muse launched")
 
 	run()

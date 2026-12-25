@@ -220,6 +220,7 @@ type LaunchResult struct {
 	Args       []string
 	Env        []string
 	Launched   bool
+	Warnings   []string
 }
 
 // proxyEnvPairs builds the proxy environment injected into Muse. The
@@ -297,7 +298,9 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 		// Chromium/WebView2 routes through the internal proxy even though
 		// Muse.Core strips WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
 		if err := SetWebView2PerAppArgs(opts.ProxyURL, opts.Locale); err != nil {
-			return res, fmt.Errorf("per-app WebView2 proxy policy failed: %w", err)
+			// Fall back to WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS in HKCU\Environment
+			// (set below) instead of aborting the whole launch if policy write fails.
+			res.Warnings = append(res.Warnings, fmt.Sprintf("per-app WebView2 proxy policy failed (falling back to env): %v", err))
 		}
 		// Muse is an MSIX app that requires AppModel activation so Windows
 		// loads the WindowsAppRuntime dependency graph (Microsoft.ui.xaml.dll);
@@ -381,7 +384,9 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 		// WebView2 still needs --lang so its language matches the synced
 		// globalization state instead of the Windows language list.
 		if err := SetWebView2PerAppArgs(opts.ProxyURL, opts.Locale); err != nil {
-			return res, fmt.Errorf("per-app WebView2 language policy failed: %w", err)
+			// System proxy already routes traffic in external/TUN mode; do not abort
+			// launch if HKCU\SOFTWARE\Policies is locked down.
+			res.Warnings = append(res.Warnings, fmt.Sprintf("per-app WebView2 language policy failed (continuing): %v", err))
 		}
 	}
 	// Activate via MSIX AppUserModelID first so Windows loads the
