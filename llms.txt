@@ -1,0 +1,22 @@
+# Muse Cleaner
+
+> One-click, leak-free Muse entry on Windows. Proxy fence, timezone/locale sync, targeted gate patches and a live connection audit. Current release: v0.8.6. Open source (AGPL-3.0).
+
+## Download
+- [Latest release v0.8.6](https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.6): GUI and CLI for Windows x64, SHA256SUMS, Muse 7.17 installer and Windows App Runtime.
+- [GUI (recommended)](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.6/muse-cleaner-v0.8.6-gui.exe)
+
+## For AI agents
+- [Agent skill (SKILL.md)](https://raw.githubusercontent.com/dalroot/muse-cleaner/main/skills/muse-cleaner/SKILL.md): how an AI agent installs, runs, verifies and rolls back Muse Cleaner.
+- [Full agent map](https://dalroot.github.io/muse-cleaner/llms-full.txt)
+
+## Source and docs
+- [Repository](https://github.com/dalroot/muse-cleaner)
+- [README (English)](https://github.com/dalroot/muse-cleaner/blob/main/README.md)
+- [README (Persian)](https://github.com/dalroot/muse-cleaner/blob/main/README.fa.md)
+- [README (Arabic)](https://github.com/dalroot/muse-cleaner/blob/main/README.ar.md)
+
+## Honesty limits
+- Server admission is UNKNOWN and is Meta's decision. Muse Cleaner removes local false refusals and leaks; it does not and cannot guarantee passing a server gate, waitlist or sanctions check.
+- Clean Session can destroy a carrying session; never run it without informed choice and backup.
+- The internal proxy does not connect directly from Iran on every network; use a tunnel VPN or your own V2Ray client in that case.
