@@ -26,13 +26,13 @@
 
 | | |
 |---|---|
-| **تنزيل مباشر (الواجهة الرسومية، الأحدث)** | [muse-cleaner-v0.8.1-gui.exe](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe) |
+| **تنزيل مباشر (الواجهة الرسومية، الأحدث)** | [muse-cleaner-v0.8.6-gui.exe](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.6/muse-cleaner-v0.8.6-gui.exe) |
 | **مثبّت Muse 7.17 (دون اتصال / المتجر محجوب)** | [Facebook.Muse_7.17.0.0.msixbundle](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Facebook.Muse_7.17.0.0.msixbundle) |
 | **متطلب Windows App Runtime 2 (ثبّته قبل Muse)** | [Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix) |
 | **كل الإصدارات** | [github.com/dalroot/muse-cleaner/releases](https://github.com/dalroot/muse-cleaner/releases) |
 | **التحقق من التنزيل** | يرافق كل إصدار ملف `SHA256SUMS.txt`؛ والبنايات تحمل شهادة منشأ من GitHub |
 
-> الإصدار المستقر الحالي هو **v0.8.1**. البنايات الرسمية تُنتج
+> الإصدار المستقر الحالي هو **v0.8.6**. البنايات الرسمية تُنتج
 > **فقط** عبر GitHub Actions من هذا المصدر؛ لا تنزّل Muse Cleaner من أي
 > مكان آخر.
 
@@ -41,12 +41,12 @@
 بصمتها مجاميع الإصدار.
 
 
-### 🌐 الوكيل الداخلي — الآن في الإصدار المستقر (v0.8.1)
+### 🌐 الوكيل الداخلي — الآن في الإصدار المستقر (v0.8.6)
 
-**الوكيل الداخلي** الذي اختُبر في سلسلة v0.8.0 التجريبية أصبح الآن جزءًا من الإصدار المستقر **v0.8.1** أعلاه: فعّل **Muse internal proxy** في التطبيق ثم اضغط **AutoFix + Launch Muse**، أو اتركه مغلقًا لاستخدام VPN/البروكسي المحلي الخاص بك (v2rayN، Clash، Hiddify، sing-box…).
+**الوكيل الداخلي** الذي اختُبر في سلسلة v0.8.0 التجريبية أصبح الآن جزءًا من الإصدار المستقر **v0.8.6** أعلاه: فعّل **Muse internal proxy** في التطبيق ثم اضغط **AutoFix + Launch Muse**، أو اتركه مغلقًا لاستخدام VPN/البروكسي المحلي الخاص بك (v2rayN، Clash، Hiddify، sing-box، Windscribe، Proton، WireGuard…) بعزل كامل لكل عملية دون المساس ببروكسي النظام.
 
 > [!NOTE]
-> حدود صادقة: قد لا تتصل المخارج المدمجة على كل شبكة؛ إن انتهت مهلة الوكيل الداخلي فاستخدم البروكسي المحلي الخاص بك. تسجيل النسخة المعدّلة ما زال يحتاج **Developer Mode** في ويندوز مرة واحدة — يتحقق v0.8.1 منه قبل لمس أي شيء، فلا يُحذف تثبيت Muse الحالي أبدًا عندما يكون مغلقًا، ويمكنك إغلاقه مجددًا بعد انتهاء AutoFix.
+> حدود صادقة: قد لا تتصل المخارج المدمجة على كل شبكة؛ إن انتهت مهلة الوكيل الداخلي فاستخدم البروكسي المحلي أو VPN النفق الخاص بك. تسجيل النسخة المعدّلة ما زال يحتاج **Developer Mode** في ويندوز مرة واحدة — منذ v0.8.1 يتحقق التطبيق منه قبل لمس أي شيء، فلا يُحذف تثبيت Muse الحالي أبدًا عندما يكون مغلقًا، ويمكنك إغلاقه مجددًا بعد انتهاء AutoFix.
 
 ## ماذا يفعل؟
 

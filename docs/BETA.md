@@ -1,9 +1,9 @@
-# Internal proxy — from beta to stable v0.8.1 (historical note)
+# Internal proxy — from beta to stable v0.8.6 (historical note)
 
 The internal proxy was developed and tested as the v0.8.0 beta series
 (separate prereleases, up to v0.8.0-beta.6). It shipped in the stable
-**v0.8.0** release and is part of the current stable **v0.8.1**:
-https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.1
+**v0.8.0** release and is part of the current stable **v0.8.6**:
+https://github.com/dalroot/muse-cleaner/releases/tag/v0.8.6
 
 This file is kept as a historical design note for that beta work. The
 old instruction "do not merge to `main`" no longer applies — the code
@@ -28,7 +28,7 @@ is merged and released.
   `SHA256SUMS.txt`, swaps the exe (rename-aside, restore on failure) and
   restarts. Any failure changes nothing.
 
-## Honest limits (still true in v0.8.1)
+## Honest limits (still true in v0.8.6)
 
 - The built-in exits may not connect on every network; if the internal
   proxy times out, use your own local proxy/VPN instead.

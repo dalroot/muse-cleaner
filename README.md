@@ -18,7 +18,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe"><img src="https://img.shields.io/badge/Download_for_Windows_x64-ff6f61?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64"></a>
+  <a href="https://github.com/dalroot/muse-cleaner/releases/download/v0.8.6/muse-cleaner-v0.8.6-gui.exe"><img src="https://img.shields.io/badge/Download_for_Windows_x64-ff6f61?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64"></a>
   <a href="https://github.com/dalroot/muse-cleaner/releases"><img src="https://img.shields.io/badge/All_Releases-24292f?style=for-the-badge&logo=github&logoColor=white" alt="All Releases"></a>
 </p>
 
@@ -43,7 +43,7 @@
 
 | File | Link |
 |---|---|
-| <img src="https://img.shields.io/badge/-Windows%20x64%20GUI-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows"> | [muse-cleaner-v0.8.1-gui.exe](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/muse-cleaner-v0.8.1-gui.exe) *(recommended, portable)* |
+| <img src="https://img.shields.io/badge/-Windows%20x64%20GUI-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows"> | [muse-cleaner-v0.8.6-gui.exe](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.6/muse-cleaner-v0.8.6-gui.exe) *(recommended, portable)* |
 | 🖥️ Muse 7.17 installer (offline / Store blocked) | [Facebook.Muse_7.17.0.0.msixbundle](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Facebook.Muse_7.17.0.0.msixbundle) |
 | 🧩 Windows App Runtime 2 (install before Muse) | [Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix](https://github.com/dalroot/muse-cleaner/releases/download/v0.8.1/Microsoft.WindowsAppRuntime.2_2.7.2.0_x64__8wekyb3d8bbwe.msix) |
 | 📦 All Releases & Changelogs | [github.com/dalroot/muse-cleaner/releases](https://github.com/dalroot/muse-cleaner/releases) |
@@ -56,12 +56,12 @@
 > **Windows SmartScreen:** While builds are not yet Authenticode-signed, Windows may show *"Windows protected your PC"* on first run. Only click **More info → Run anyway** after matching the file's SHA-256 hash against `SHA256SUMS.txt`.
 
 
-### 🌐 Internal proxy — now in the stable release (v0.8.1)
+### 🌐 Internal proxy — now in the stable release (v0.8.6)
 
-The **internal proxy** that was tested in the v0.8.0 beta series is now part of the stable **v0.8.1** release above: turn on **Muse internal proxy** in the app, then click **AutoFix + Launch Muse** — or leave it off to use your own local VPN/proxy (v2rayN, Clash, Hiddify, sing-box, …).
+The **internal proxy** that was tested in the v0.8.0 beta series is now part of the stable **v0.8.6** release above: turn on **Muse internal proxy** in the app, then click **AutoFix + Launch Muse** — or leave it off to use your own local VPN/proxy (v2rayN, Clash, Hiddify, sing-box, Windscribe, Proton, WireGuard, …) with per-process isolation.
 
 > [!NOTE]
-> Honest limits: the built-in exits may not connect on every network; if the internal proxy times out, use your own local proxy instead. Registering the patched copy still needs Windows **Developer Mode** once — v0.8.1 checks it before touching anything, so your existing Store Muse install is **never removed** when Developer Mode is off, and you can turn Developer Mode back off after AutoFix finishes.
+> Honest limits: the built-in exits may not connect on every network; if the internal proxy times out, use your own local proxy or TUN VPN instead. Registering the patched copy still needs Windows **Developer Mode** once — since v0.8.1 the app checks it before touching anything, so your existing Store Muse install is **never removed** when Developer Mode is off, and you can turn Developer Mode back off after AutoFix finishes.
 
 ---
 
