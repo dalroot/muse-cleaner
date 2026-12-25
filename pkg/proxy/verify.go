@@ -147,9 +147,11 @@ func (r *VerifyReport) DirectUDP() []ConnInfo {
 }
 
 // classifyRemote classifies one TCP remote endpoint against the proxy.
+// When proxyPort <= 0 (TUN / no local proxy), loopback connections are
+// never falsely classified as proxied.
 func classifyRemote(ip net.IP, port, proxyPort int) string {
 	if ip != nil && ip.IsLoopback() {
-		if port == proxyPort {
+		if proxyPort > 0 && port == proxyPort {
 			return "proxied"
 		}
 		return "loopback"
@@ -324,8 +326,13 @@ func sortConns(conns []ConnInfo) {
 // FormatVerifyReport renders the audit as plain text with its scope labeled.
 func FormatVerifyReport(rep *VerifyReport) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Muse processes audited: %d (proxy port %d) [scope: TCP v4+v6 ESTABLISHED/SYN_SENT + UDP sockets snapshot]\n", rep.TargetPIDs, rep.ProxyPort)
-	fmt.Fprintf(&b, "Proxied connections (via 127.0.0.1:%d): %d\n", rep.ProxyPort, len(rep.Proxied))
+	if rep.ProxyPort > 0 {
+		fmt.Fprintf(&b, "Muse processes audited: %d (proxy port %d) [scope: TCP v4+v6 ESTABLISHED/SYN_SENT + UDP sockets snapshot]\n", rep.TargetPIDs, rep.ProxyPort)
+		fmt.Fprintf(&b, "Proxied connections (via 127.0.0.1:%d): %d\n", rep.ProxyPort, len(rep.Proxied))
+	} else {
+		fmt.Fprintf(&b, "Muse processes audited: %d (TUN / no local proxy port) [scope: TCP v4+v6 ESTABLISHED/SYN_SENT + UDP sockets snapshot]\n", rep.TargetPIDs)
+		fmt.Fprintf(&b, "Proxied connections (none — TUN mode): %d\n", len(rep.Proxied))
+	}
 	for _, c := range rep.Proxied {
 		fmt.Fprintf(&b, "  [OK] %s (pid %d) %s -> %s\n", c.Image, c.PID, c.Proto, c.Remote)
 	}

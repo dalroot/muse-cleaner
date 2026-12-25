@@ -31,17 +31,43 @@ func ValidateWebView2Lang(lang string) error {
 // BuildWebView2ArgsFor builds the additional-browser-arguments value for
 // a proxy URL and language. Either may be empty; both empty yields "".
 func BuildWebView2ArgsFor(proxyURL, lang string) (string, error) {
+	return BuildWebView2ArgsWithOptions(proxyURL, lang, false)
+}
+
+// BuildWebView2ArgsWithOptions builds the additional-browser-arguments value.
+// When proxyURL is set, it routes WebView2 through that proxy with leak hardening.
+// When proxyURL is empty and noProxy is true (TUN mode), it passes --no-proxy-server
+// with leak hardening so Muse's WebView2 ignores any stale system/env proxy port
+// and routes directly through the active tunnel adapter.
+func BuildWebView2ArgsWithOptions(proxyURL, lang string, noProxy bool) (string, error) {
 	if err := ValidateWebView2Lang(lang); err != nil {
 		return "", err
 	}
 	var parts []string
 	if wv := SanitizeWebView2Proxy(proxyURL); wv != "" {
-		// Simple --proxy-server only. A former
-		// --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"
-		// broke the embedded WebView2 page (user-verified 2026-12-23:
-		// removing it and keeping plain socks5 let login complete);
+		// Simple --proxy-server plus background-service, QUIC, and WebRTC
+		// non-proxied UDP hardening (#46: stops direct msedgewebview2.exe
+		// connections to 150.171.x.x Microsoft services and STUN UDP leaks
+		// from Embed/hatch/index.html). A former --host-resolver-rules
+		// broke the embedded WebView2 page (user-verified 2026-12-23);
 		// do not re-add resolver rules here.
-		parts = append(parts, "--proxy-server="+wv)
+		parts = append(parts,
+			"--proxy-server="+wv,
+			"--disable-background-networking",
+			"--disable-component-update",
+			"--disable-sync",
+			"--disable-quic",
+			"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+		)
+	} else if noProxy {
+		parts = append(parts,
+			"--no-proxy-server",
+			"--disable-background-networking",
+			"--disable-component-update",
+			"--disable-sync",
+			"--disable-quic",
+			"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+		)
 	}
 	if lang != "" {
 		parts = append(parts, "--lang="+lang)
@@ -53,7 +79,13 @@ func BuildWebView2ArgsFor(proxyURL, lang string) (string, error) {
 // Muse.Root.exe (proxy + --lang). An empty value clears the policy.
 // The write is verified by read-back; a mismatch is an error.
 func SetWebView2PerAppArgs(proxyURL, lang string) error {
-	val, err := BuildWebView2ArgsFor(proxyURL, lang)
+	return SetWebView2PerAppArgsWithOptions(proxyURL, lang, false)
+}
+
+// SetWebView2PerAppArgsWithOptions writes the per-executable WebView2 policy
+// for Muse.Root.exe, supporting TUN-mode --no-proxy-server when noProxy is true.
+func SetWebView2PerAppArgsWithOptions(proxyURL, lang string, noProxy bool) error {
+	val, err := BuildWebView2ArgsWithOptions(proxyURL, lang, noProxy)
 	if err != nil {
 		return err
 	}

@@ -28,7 +28,7 @@ func TestNewGatePatchDefinitions(t *testing.T) {
 			seen[key] = true
 		}
 	}
-	if total != 38 {
-		t.Fatalf("new-gate patch count = %d, want 38", total)
+	if total != 44 {
+		t.Fatalf("new-gate patch count = %d, want 44", total)
 	}
 }

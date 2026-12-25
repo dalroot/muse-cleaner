@@ -18,13 +18,13 @@ func TestDecideVerdictVersionless(t *testing.T) {
 		backups, fileErr                 bool
 		want                             DirVerdict
 	}{
-		{"unknown version, all gates matched unpatched", 0, 58, 0, 0, 58, false, false, VerdictPatchable},
-		{"unknown version, all patched with backups", 58, 0, 0, 0, 58, true, false, VerdictPatched},
-		{"all patched but backup unverified is not green", 58, 0, 0, 0, 58, false, false, VerdictPatchable},
-		{"known version, one gate missing", 0, 57, 1, 0, 58, false, false, VerdictBlocked},
-		{"known version, one gate ambiguous", 57, 0, 0, 1, 58, true, false, VerdictBlocked},
-		{"file error blocks", 0, 0, 58, 0, 58, false, true, VerdictBlocked},
-		{"partial patch, rest matched", 10, 48, 0, 0, 58, false, false, VerdictPatchable},
+		{"unknown version, all gates matched unpatched", 0, 67, 0, 0, 67, false, false, VerdictPatchable},
+		{"unknown version, all patched with backups", 67, 0, 0, 0, 67, true, false, VerdictPatched},
+		{"all patched but backup unverified is not green", 67, 0, 0, 0, 67, false, false, VerdictPatchable},
+		{"known version, one gate missing", 0, 66, 1, 0, 67, false, false, VerdictBlocked},
+		{"known version, one gate ambiguous", 66, 0, 0, 1, 67, true, false, VerdictBlocked},
+		{"file error blocks", 0, 0, 67, 0, 67, false, true, VerdictBlocked},
+		{"partial patch, rest matched", 10, 57, 0, 0, 67, false, false, VerdictPatchable},
 		{"empty gate set blocks", 0, 0, 0, 0, 0, true, false, VerdictBlocked},
 	}
 	for _, c := range cases {
@@ -84,21 +84,21 @@ func TestUnknownVersionFixturePatchable(t *testing.T) {
 		}
 	}
 	before := AnalyzeDir(dir)
-	if before.PackageVersion != "" || before.Verdict != VerdictPatchable || before.Unpatched != 58 {
+	if before.PackageVersion != "" || before.Verdict != VerdictPatchable || before.Unpatched != 67 {
 		t.Fatalf("before: %s", before.Summary())
 	}
 	rep, err := PatchUnpackedDirWithOptions(dir, PatchOptions{DryRun: true})
 	if err != nil {
 		t.Fatalf("unknown-version dry-run refused: %v", err)
 	}
-	if rep.MethodsCount != 58 || rep.AppliedCount != 58 {
+	if rep.MethodsCount != 67 || rep.AppliedCount != 67 {
 		t.Fatalf("dry-run counts: %+v", rep)
 	}
 	if _, err := PatchUnpackedDirWithOptions(dir, PatchOptions{}); err != nil {
 		t.Fatalf("unknown-version patch refused: %v", err)
 	}
 	after := AnalyzeDir(dir)
-	if after.Verdict != VerdictPatched || after.Patched != 58 {
+	if after.Verdict != VerdictPatched || after.Patched != 67 {
 		t.Fatalf("after: %s", after.Summary())
 	}
 	if !IsUnpackedPatched(dir) {

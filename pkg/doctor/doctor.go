@@ -51,13 +51,17 @@ type Report struct {
 	EndpointResults []EndpointResult
 	MuseRunning     bool
 	FunnelState     string
+	Refusal         *RefusalDiagnosis
 	WERFenceActive  bool
 }
 
 var defaultEndpoints = []string{
 	"https://muse.ai",
+	"https://muse.ai/api/session",
 	"https://auth.meta.com",
 	"https://auth.muse.ai",
+	"https://meta.graph.meta.com/mobileconfigsessionless",
+	"https://api.meta.ai/proton/login",
 	"https://api.meta.ai/metaconfig/exposure",
 	"https://agent.meta.ai",
 	"https://hatch-api.meta.ai",
@@ -100,6 +104,9 @@ func RunWithProxy(probeEndpoints, allowDirect bool, overrideProxy string) *Repor
 		rep.ActiveProxyUsed = rep.LocalProxies[0].URL()
 	}
 	rep.FunnelState = ReadFunnelState(rep.DataDir)
+	if diag := ClassifyRefusal(rep.FunnelState); diag.Class != RefusalUnknown {
+		rep.Refusal = &diag
+	}
 	rep.WERFenceActive = proxy.WERFenceActive()
 	if probeEndpoints {
 		switch {
@@ -358,6 +365,10 @@ func FormatReport(r *Report) string {
 	if r.FunnelState != "" {
 		sb.WriteString(fmt.Sprintf("[INFO] VM lease funnel: %s\n", r.FunnelState))
 		sb.WriteString("       Note: a server-side fetch_vms refusal is not fixable locally; the Decide patch only aligns the CVM rollout flag.\n")
+	}
+	if r.Refusal != nil && r.Refusal.Class != RefusalUnknown {
+		sb.WriteString(fmt.Sprintf("[DIAG] Refusal class=%s code=%s: %s\n", r.Refusal.Class, r.Refusal.Code, r.Refusal.Summary))
+		sb.WriteString(fmt.Sprintf("       Action: %s\n", r.Refusal.Action))
 	}
 	if r.WERFenceActive {
 		sb.WriteString("[OK] WER fence: ON (crash dumps cannot leave directly)\n")

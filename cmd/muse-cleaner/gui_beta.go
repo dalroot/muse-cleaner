@@ -31,6 +31,7 @@ var betaMu sync.Mutex
 var betaServer *internalproxy.Server
 var betaFenceApplied bool
 var betaEnvApplied bool
+var betaProxyApplied bool
 
 // betaEnabled caches the persisted switch. The paint and hit-test paths
 // ask for it many times per frame; reading settings.json from disk there
@@ -58,10 +59,11 @@ func openWelcomeIfConfigured() {
 	}
 }
 
-func markInternalProxyState(fenceApplied, envApplied bool) {
+func markInternalProxyState(fenceApplied, envApplied, proxyApplied bool) {
 	betaMu.Lock()
-	betaFenceApplied = fenceApplied
-	betaEnvApplied = envApplied
+	betaFenceApplied = betaFenceApplied || fenceApplied
+	betaEnvApplied = betaEnvApplied || envApplied
+	betaProxyApplied = betaProxyApplied || proxyApplied
 	betaMu.Unlock()
 	persistInternalState()
 }
@@ -267,33 +269,68 @@ func stopInternalProxy() {
 	betaServer = nil
 	undoFence := betaFenceApplied
 	undoEnv := betaEnvApplied
+	undoProxy := betaProxyApplied
 	betaFenceApplied = false
 	betaEnvApplied = false
+	betaProxyApplied = false
 	betaMu.Unlock()
 
-	if srv != nil {
-		// Close Muse first so it doesn't keep retrying a dead ephemeral port.
-		proxy.CloseMuse()
-		srv.Stop()
-	}
-	// Persisted flags make Stop work after a restart/crash too, when
+	// Persisted flags make Stop/Exit work after a restart/crash too, when
 	// the in-memory flags are gone (P0-3).
-	if st, ok := loadInternalState(); ok {
+	st, hasState := loadInternalState()
+	if hasState {
 		undoFence = undoFence || st.Fence
 		undoEnv = undoEnv || st.Env
+		undoProxy = undoProxy || st.SystemProxy
+	}
+	if srv != nil || undoFence || undoProxy {
+		// Close Muse first so it never runs unfenced or retries a dead port.
+		proxy.CloseMuse()
+	}
+	if srv != nil {
+		srv.Stop()
 	}
 	proxy.ClearWebView2PerAppProxy()
+
+	remFence := undoFence
+	remEnv := undoEnv
+	remProxy := undoProxy
+
+	if undoProxy {
+		sysErr := proxy.RestoreWindowsSystemProxy()
+		envErr := proxy.RestoreUserProxyEnv()
+		if sysErr != nil || envErr != nil {
+			logRunLine("stop: system proxy/env restore failed (sys=%v env=%v)", sysErr, envErr)
+		} else {
+			logRunLine("stop: system proxy + user env restored")
+			remProxy = false
+		}
+	}
 	if undoFence {
 		if _, err := proxy.ForceProxyOff(); err != nil {
 			logRunLine("stop: firewall fence removal failed: %v", err)
+		} else {
+			logRunLine("stop: firewall fence removed")
+			remFence = false
 		}
 	}
 	if undoEnv {
 		if err := envsync.RestoreEnvSettings(); err != nil {
 			logRunLine("stop: environment restore not applied: %v", err)
+		} else {
+			logRunLine("stop: timezone/locale/GeoID restored")
 		}
+		remEnv = false
 	}
-	clearInternalState()
+	if !remFence && !remEnv && !remProxy {
+		clearInternalState()
+	} else {
+		saveInternalState(internalState{
+			Fence:       remFence,
+			Env:         remEnv,
+			SystemProxy: remProxy,
+		})
+	}
 }
 
 func internalProxyRunning() bool {

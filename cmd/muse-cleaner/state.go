@@ -25,12 +25,13 @@ import (
 )
 
 type internalState struct {
-	PID       int    `json:"pid"`
-	Port      int    `json:"port,omitempty"`
-	Fence     bool   `json:"fence,omitempty"`
-	Env       bool   `json:"env,omitempty"`
-	Policy    bool   `json:"policy,omitempty"`
-	UpdatedAt string `json:"updatedAt,omitempty"`
+	PID         int    `json:"pid"`
+	Port        int    `json:"port,omitempty"`
+	Fence       bool   `json:"fence,omitempty"`
+	Env         bool   `json:"env,omitempty"`
+	Policy      bool   `json:"policy,omitempty"`
+	SystemProxy bool   `json:"systemProxy,omitempty"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
 }
 
 func internalStatePath() string {
@@ -70,16 +71,42 @@ func clearInternalState() {
 func persistInternalState() {
 	betaMu.Lock()
 	srv := betaServer
-	fence, env := betaFenceApplied, betaEnvApplied
+	fence, env, sysProxy := betaFenceApplied, betaEnvApplied, betaProxyApplied
 	betaMu.Unlock()
 	st, _ := loadInternalState()
 	st.Fence = st.Fence || fence
 	st.Env = st.Env || env
+	st.SystemProxy = st.SystemProxy || sysProxy
 	if srv != nil {
 		st.Policy = true
 		st.Port = srv.Port()
 	}
 	saveInternalState(st)
+}
+
+func markInternalProxyPolicy(policy bool) {
+	if !policy {
+		return
+	}
+	st, _ := loadInternalState()
+	st.Policy = true
+	saveInternalState(st)
+}
+
+func clearInternalFenceFlag() {
+	betaMu.Lock()
+	betaFenceApplied = false
+	betaMu.Unlock()
+	st, ok := loadInternalState()
+	if !ok {
+		return
+	}
+	st.Fence = false
+	if !st.Fence && !st.Env && !st.Policy && !st.SystemProxy {
+		clearInternalState()
+	} else {
+		saveInternalState(st)
+	}
 }
 
 func processAlive(pid int) bool {
@@ -101,6 +128,15 @@ func processAlive(pid int) bool {
 // process that died without Stop. A state owned by a live process (the
 // GUI holding the core) is left strictly alone.
 func reconcileStaleInternalState() {
+	// Self-heal any leftover cleaner-owned proxy env vars in HKCU\Environment
+	// from an older version (e.g., v0.8.1) even if internal-state.json is missing
+	// or did not record systemProxy=true.
+	if cleaned, err := proxy.CleanStaleCleanerUserEnv(); err != nil {
+		logRunLine("startup reconciliation: stale user env cleanup failed: %v", err)
+	} else if cleaned {
+		logRunLine("startup reconciliation: removed leftover cleaner-owned proxy vars from HKCU\\Environment")
+	}
+
 	st, ok := loadInternalState()
 	if !ok {
 		return
@@ -108,14 +144,27 @@ func reconcileStaleInternalState() {
 	if processAlive(st.PID) {
 		return
 	}
-	logRunLine("startup reconciliation: previous cleaner (pid %d) died with fence=%v env=%v policy=%v port=%d; cleaning up",
-		st.PID, st.Fence, st.Env, st.Policy, st.Port)
+	logRunLine("startup reconciliation: previous cleaner (pid %d) died with fence=%v env=%v policy=%v systemProxy=%v port=%d; cleaning up",
+		st.PID, st.Fence, st.Env, st.Policy, st.SystemProxy, st.Port)
 	proxy.ClearWebView2PerAppProxy()
+	st.Policy = false
+	st.Port = 0
+	if st.SystemProxy {
+		sysErr := proxy.RestoreWindowsSystemProxy()
+		envErr := proxy.RestoreUserProxyEnv()
+		if sysErr != nil || envErr != nil {
+			logRunLine("startup reconciliation: system proxy/env restore failed (sys=%v env=%v)", sysErr, envErr)
+		} else {
+			logRunLine("startup reconciliation: system proxy + user env restored")
+			st.SystemProxy = false
+		}
+	}
 	if st.Fence {
 		if _, err := proxy.ForceProxyOff(); err != nil {
 			logRunLine("startup reconciliation: fence removal failed: %v", err)
 		} else {
 			logRunLine("startup reconciliation: firewall fence removed")
+			st.Fence = false
 		}
 	}
 	if st.Env {
@@ -126,8 +175,13 @@ func reconcileStaleInternalState() {
 		} else {
 			logRunLine("startup reconciliation: timezone/locale/GeoID restored")
 		}
+		st.Env = false
 	}
-	clearInternalState()
+	if !st.Fence && !st.Env && !st.Policy && !st.SystemProxy {
+		clearInternalState()
+	} else {
+		saveInternalState(st)
+	}
 }
 
 // restoreEnvIfApplied restores the synced environment when the GUI
@@ -145,7 +199,7 @@ func restoreEnvIfApplied() {
 		return
 	}
 	st.Env = false
-	if !st.Fence && !st.Policy {
+	if !st.Fence && !st.Policy && !st.SystemProxy {
 		clearInternalState()
 	} else {
 		saveInternalState(st)

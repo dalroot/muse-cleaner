@@ -23,8 +23,8 @@ func TestCatalogDoesNotSuppressRegionPresenter(t *testing.T) {
 	for _, tgt := range patchTargets() {
 		total += len(tgt.Patches)
 	}
-	if total != 58 {
-		t.Fatalf("total gates=%d want 58", total)
+	if total != 67 {
+		t.Fatalf("total gates=%d want 67", total)
 	}
 }
 

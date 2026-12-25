@@ -53,6 +53,15 @@ func TestV050ClassifyRemote(t *testing.T) {
 			t.Errorf("classifyRemote(%s,%d) = %q, want %q", c.ip, c.port, got, c.want)
 		}
 	}
+	// When proxyPort == 0 (TUN / no local proxy), no loopback port may be
+	// falsely classified as proxied.
+	if got := classifyRemote(net.ParseIP("127.0.0.1"), 10808, 0); got != "loopback" {
+		t.Errorf("classifyRemote(127.0.0.1,10808,0) = %q, want loopback", got)
+	}
+	rep := FormatVerifyReport(&VerifyReport{ProxyPort: 0, TargetPIDs: 3})
+	if strings.Contains(rep, "10808") || strings.Contains(rep, "127.0.0.1:0") {
+		t.Errorf("TUN verify report must not mention hardcoded or zero port: %s", rep)
+	}
 }
 
 func TestV050RuleNameAndGeneration(t *testing.T) {

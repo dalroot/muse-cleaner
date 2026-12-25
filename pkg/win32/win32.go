@@ -16,6 +16,7 @@ var (
 	user32   = syscall.NewLazyDLL("user32.dll")
 	shell32  = syscall.NewLazyDLL("shell32.dll")
 	version  = syscall.NewLazyDLL("version.dll")
+	wininet  = syscall.NewLazyDLL("wininet.dll")
 
 	procRegOpenKeyExW         = advapi32.NewProc("RegOpenKeyExW")
 	procRegCreateKeyExW       = advapi32.NewProc("RegCreateKeyExW")
@@ -40,6 +41,7 @@ var (
 	procGetFileVerInfoSize    = version.NewProc("GetFileVersionInfoSizeW")
 	procGetFileVerInfo        = version.NewProc("GetFileVersionInfoW")
 	procVerQueryValue         = version.NewProc("VerQueryValueW")
+	procInternetSetOptionW    = wininet.NewProc("InternetSetOptionW")
 )
 
 const (
@@ -241,9 +243,17 @@ func BroadcastEnvChange() {
 	procSendMessageTimeout.Call(0xFFFF, 0x001A, 0, uintptr(unsafe.Pointer(utf16Ptr("Environment"))), 2, 3000, uintptr(unsafe.Pointer(&result)))
 }
 
-// BroadcastSettingChange notifies running processes of a settings change
-// (used for Internet Settings proxy changes).
+// BroadcastSettingChange notifies running processes and WinINET/Chromium/Edge
+// of a settings change (used for Internet Settings proxy changes).
 func BroadcastSettingChange() {
+	const (
+		internetOptionRefresh         = 37
+		internetOptionSettingsChanged = 39
+	)
+	if procInternetSetOptionW.Find() == nil {
+		procInternetSetOptionW.Call(0, internetOptionSettingsChanged, 0, 0)
+		procInternetSetOptionW.Call(0, internetOptionRefresh, 0, 0)
+	}
 	var result uintptr
 	procSendMessageTimeout.Call(0xFFFF, 0x001A, 0, uintptr(unsafe.Pointer(utf16Ptr("Internet Settings"))), 2, 3000, uintptr(unsafe.Pointer(&result)))
 }

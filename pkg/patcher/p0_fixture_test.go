@@ -49,8 +49,8 @@ func TestP0FixtureAllGates(t *testing.T) {
 		total += after.Total()
 	}
 	t.Logf("TOTAL gates=%d", total)
-	if total != 58 {
-		t.Fatalf("total gates=%d want 58", total)
+	if total != 67 {
+		t.Fatalf("total gates=%d want 67", total)
 	}
 }
 

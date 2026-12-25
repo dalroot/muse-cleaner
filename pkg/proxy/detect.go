@@ -311,6 +311,54 @@ func probeCandidate(p DetectedProxy, timeout time.Duration) (DetectedProxy, bool
 	return p, false
 }
 
+// InvalidateDetectCache clears the 30s local-proxy detection cache so an
+// interactive AutoFix run always probes the live network state rather than
+// reusing a proxy that was just closed or switched.
+func InvalidateDetectCache() {
+	detectMu.Lock()
+	detectCache = nil
+	detectCached = time.Time{}
+	detectMu.Unlock()
+}
+
+// DetectDeadSystemEnvProxy inspects the Windows system/process proxy
+// environment variables (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY) and returns a
+// short diagnostic string if any points to a loopback port that is NOT
+// currently accepting TCP connections. Read-only; never modifies registry.
+func DetectDeadSystemEnvProxy() string {
+	check := func(name, val string) string {
+		p, ok := parseProxyValue(val, name)
+		if !ok {
+			return ""
+		}
+		conn, err := net.DialTimeout("tcp", net.JoinHostPort(p.Host, strconv.Itoa(p.Port)), 200*time.Millisecond)
+		if err == nil {
+			conn.Close()
+			return ""
+		}
+		return fmt.Sprintf("%s=%s (port %d not listening)", name, strings.TrimSpace(val), p.Port)
+	}
+	const sysEnvKey = `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`
+	if k, err := win32.OpenKey(win32.HKLM, sysEnvKey, false); err == nil {
+		defer k.Close()
+		for _, name := range []string{"HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"} {
+			if v, ok := k.ReadString(name); ok && strings.TrimSpace(v) != "" {
+				if msg := check("HKLM\\"+name, v); msg != "" {
+					return msg
+				}
+			}
+		}
+	}
+	for _, name := range []string{"HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"} {
+		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+			if msg := check(name, v); msg != "" {
+				return msg
+			}
+		}
+	}
+	return ""
+}
+
 // DetectLocalProxies finds every working local proxy, from any client, in
 // source-priority order: environment, Windows system proxy, WinHTTP, then
 // all loopback listeners. Only candidates that pass a real protocol probe

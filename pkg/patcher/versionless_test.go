@@ -23,8 +23,8 @@ func TestAllGatesIdentityComplete(t *testing.T) {
 			}
 		}
 	}
-	if total != 58 {
-		t.Fatalf("gate total = %d, want 58", total)
+	if total != 67 {
+		t.Fatalf("gate total = %d, want 67", total)
 	}
 }
 

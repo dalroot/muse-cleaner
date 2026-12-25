@@ -38,7 +38,9 @@ type CleanResult struct {
 	SkippedPaths []string
 }
 
-// MusePackageDataPaths discovers %LOCALAPPDATA%\Packages\Facebook.Muse_* directories.
+// MusePackageDataPaths discovers %LOCALAPPDATA%\Packages\Facebook.Muse_* and
+// sideloaded MuseCleaner.Muse_* directories, sorted newest-modified first so
+// the active install's LocalState is picked first.
 func MusePackageDataPaths() []string {
 	localAppData := os.Getenv("LOCALAPPDATA")
 	if localAppData == "" {
@@ -48,16 +50,42 @@ func MusePackageDataPaths() []string {
 		}
 		localAppData = filepath.Join(home, "AppData", "Local")
 	}
-	packagesDir := filepath.Join(localAppData, "Packages")
+	return discoverMusePackageDataPaths(filepath.Join(localAppData, "Packages"))
+}
+
+func discoverMusePackageDataPaths(packagesDir string) []string {
 	entries, err := os.ReadDir(packagesDir)
 	if err != nil {
 		return nil
 	}
-	var paths []string
+	type cand struct {
+		path    string
+		modTime time.Time
+	}
+	var cands []cand
 	for _, entry := range entries {
-		if entry.IsDir() && strings.HasPrefix(strings.ToLower(entry.Name()), "facebook.muse_") {
-			paths = append(paths, filepath.Join(packagesDir, entry.Name()))
+		if !entry.IsDir() {
+			continue
 		}
+		lower := strings.ToLower(entry.Name())
+		if strings.HasPrefix(lower, "facebook.muse_") || strings.HasPrefix(lower, "musecleaner.muse_") {
+			p := filepath.Join(packagesDir, entry.Name())
+			var mt time.Time
+			if fi, err := entry.Info(); err == nil {
+				mt = fi.ModTime()
+			}
+			cands = append(cands, cand{path: p, modTime: mt})
+		}
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		if !cands[i].modTime.Equal(cands[j].modTime) {
+			return cands[i].modTime.After(cands[j].modTime)
+		}
+		return cands[i].path < cands[j].path
+	})
+	paths := make([]string, len(cands))
+	for i, c := range cands {
+		paths[i] = c.path
 	}
 	return paths
 }

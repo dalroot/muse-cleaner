@@ -19,7 +19,7 @@ import (
 	"github.com/dalroot/muse-cleaner/pkg/verdict"
 )
 
-const Version = "0.8.1"
+const Version = "0.8.6"
 
 func main() {
 	if len(os.Args) > 1 {
@@ -344,42 +344,73 @@ type rollbackPart struct {
 }
 
 func rollbackParts() []rollbackPart {
+	// Close Muse and stop any active internal proxy first so Muse never runs
+	// unfenced while firewall/proxy settings are being removed.
+	proxy.CloseMuse()
+	betaMu.Lock()
+	srv := betaServer
+	betaServer = nil
+	betaFenceApplied = false
+	betaEnvApplied = false
+	betaProxyApplied = false
+	betaMu.Unlock()
+	if srv != nil {
+		srv.Stop()
+	}
+	proxy.ClearWebView2PerAppProxy()
+
+	logRunLine("=== Rollback run, Muse Cleaner v%s ===", Version)
 	var parts []rollbackPart
+	addPart := func(name string, err error, note string) {
+		parts = append(parts, rollbackPart{name, err, note})
+		if err != nil {
+			logRunLine("rollback FAIL [%s]: %v", name, err)
+		} else {
+			logRunLine("rollback OK [%s]: %s", name, note)
+		}
+	}
+	fenceOK, sysProxyOK, userEnvOK := false, false, false
 	if removed, err := proxy.ForceProxyOff(); err != nil {
-		parts = append(parts, rollbackPart{"Firewall off", err, ""})
+		addPart("Firewall off", err, "")
 	} else {
-		parts = append(parts, rollbackPart{"Firewall off", nil, fmt.Sprintf("%d rules removed", len(removed))})
+		fenceOK = true
+		addPart("Firewall off", nil, fmt.Sprintf("%d rules removed", len(removed)))
 	}
 	if proxy.WERFenceActive() {
 		if _, err := proxy.WERFenceOff(); err != nil {
-			parts = append(parts, rollbackPart{"WER fence off", err, ""})
+			addPart("WER fence off", err, "")
 		} else {
-			parts = append(parts, rollbackPart{"WER fence off", nil, "removed"})
+			addPart("WER fence off", nil, "removed")
 		}
 	}
 	if err := proxy.RestoreWindowsSystemProxy(); err != nil {
-		parts = append(parts, rollbackPart{"System proxy restore", err, ""})
+		addPart("System proxy restore", err, "")
 	} else {
-		parts = append(parts, rollbackPart{"System proxy restore", nil, "restored"})
+		sysProxyOK = true
+		addPart("System proxy restore", nil, "restored")
 	}
 	if err := proxy.RestoreUserProxyEnv(); err != nil {
-		parts = append(parts, rollbackPart{"User proxy environment restore", err, ""})
+		addPart("User proxy environment restore", err, "")
 	} else {
-		parts = append(parts, rollbackPart{"User proxy environment restore", nil, "restored"})
+		userEnvOK = true
+		addPart("User proxy environment restore", nil, "restored")
 	}
 	if err := envsync.RestoreEnvSettings(); err != nil {
-		parts = append(parts, rollbackPart{"Timezone/locale/GeoID restore", err, ""})
+		addPart("Timezone/locale/GeoID restore", err, "")
 	} else {
-		parts = append(parts, rollbackPart{"Timezone/locale/GeoID restore", nil, "restored"})
+		addPart("Timezone/locale/GeoID restore", nil, "restored")
 	}
 	if loc, err := proxy.FindMuseInstallLocation(); err == nil {
 		if restored, err := patcher.RestoreUnpackedDir(loc); err != nil {
-			parts = append(parts, rollbackPart{"Patch restore", err, ""})
+			addPart("Patch restore", err, "")
 		} else if len(restored) > 0 {
-			parts = append(parts, rollbackPart{"Patch restore", nil, fmt.Sprintf("%d files restored", len(restored))})
+			addPart("Patch restore", nil, fmt.Sprintf("%d files restored", len(restored)))
 		} else {
-			parts = append(parts, rollbackPart{"Patch restore", nil, "no patch backup"})
+			addPart("Patch restore", nil, "no patch backup")
 		}
+	}
+	if fenceOK && sysProxyOK && userEnvOK {
+		clearInternalState()
 	}
 	return parts
 }
@@ -414,7 +445,7 @@ func proxyPortFromURL(proxyURL string) int {
 			return port
 		}
 	}
-	return 10808
+	return 0
 }
 
 // pollAudit audits repeatedly until proxied connections appear or the
@@ -995,6 +1026,7 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 	}
 
 	run()
+	proxy.InvalidateDetectCache()
 	tunMode := false
 	internalMode := false
 	proxyURL := ""
@@ -1024,6 +1056,9 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 		if geo, err := envsync.DetectExitGeoDirect(); err == nil && envsync.IsLaunchedMarket(geo.CountryCode) {
 			tunMode = true
 			ok("active tunnel %s respected; exit %s (%s) verified, system proxy/routes untouched", tuns[0].Name, geo.IP, geo.CountryCode)
+			if dead := proxy.DetectDeadSystemEnvProxy(); dead != "" {
+				info("warning: Windows environment still has %s; TUN VPNs like Windscribe may disconnect unless that env var is cleared or its proxy is running", dead)
+			}
 		} else if len(detected) == 0 {
 			fail("tunnel %s present but its exit is not a verified launched market and no local proxy was found", tuns[0].Name)
 			rep.Set(verdict.KeyConnection, verdict.Fail, "tunnel exit not in a launched market; no local proxy")
@@ -1107,18 +1142,30 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 		ok("TUN mode: system proxy left untouched (tunnel captures traffic)")
 	} else if internalMode {
 		ok("internal proxy mode: system proxy and user env left untouched (per-process isolation)")
-	} else if err := proxy.ApplyProxySettings(proxyURL); err != nil {
-		fail("atomic proxy apply failed and rolled back: %v", err)
-		return finish("NOT FIXED: proxy apply failed (rolled back).", err)
-	}
-	if !tunMode && !internalMode {
-		proxyApplied = true
-		ok("system proxy + user env applied and read-back verified")
+	} else {
+		// Per-process isolation for external VPN proxies too: never touch
+		// Windows System Proxy or persistent HKCU\Environment so turning off
+		// or switching VPNs can never cut off the rest of the system.
+		ok("external proxy mode: system proxy and user env left untouched (per-process isolation)")
 	}
 
 	run()
 	if tunMode {
-		ok("TUN mode: firewall fence skipped (no local proxy port to fence to)")
+		// If a previous local-proxy run installed MuseCleaner firewall rules,
+		// remove them now so Muse can actually reach the TUN adapter instead
+		// of being blocked or forced into a stale local proxy port.
+		if proxy.ForceProxyActive() {
+			removed, offErr := proxy.ForceProxyOff()
+			if offErr != nil {
+				fail("stale firewall fence could not be removed for TUN mode: %v", offErr)
+				rep.Set(verdict.KeyFence, verdict.Fail, "stale local-proxy firewall fence could not be removed for TUN mode")
+				return finish("NOT FIXED: could not remove old firewall fence for TUN mode; Muse not launched.", offErr)
+			}
+			clearInternalFenceFlag()
+			ok("TUN mode: cleared %d stale local-proxy firewall rule(s) (tunnel captures traffic)", len(removed))
+		} else {
+			ok("TUN mode: firewall fence not needed (tunnel captures traffic)")
+		}
 		rep.Set(verdict.KeyFence, verdict.NotApplicable, "TUN mode: tunnel captures traffic at the route level; no local proxy port to fence to")
 	}
 	rules, err := func() ([]string, error) {
@@ -1135,6 +1182,7 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 	}
 	if !tunMode {
 		fenceApplied = true
+		markInternalProxyState(fenceApplied, envApplied, proxyApplied)
 	}
 	if !tunMode {
 		if err := proxy.VerifyForceProxy(""); err != nil {
@@ -1155,7 +1203,7 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 		return finish("NOT FIXED: timezone/locale sync failed (rolled back).", err)
 	}
 	envApplied = true
-	markInternalProxyState(fenceApplied, envApplied)
+	markInternalProxyState(fenceApplied, envApplied, proxyApplied)
 	ok("timezone -> %s, locale -> %s, GeoID -> %d", geo.WindowsTimezone, geo.Locale, geo.GeoID)
 	rep.Set(verdict.KeyEnv, verdict.OK, fmt.Sprintf("timezone %s, locale %s, GeoID %d (read-back verified)", geo.WindowsTimezone, geo.Locale, geo.GeoID))
 
@@ -1166,12 +1214,13 @@ func runAutoFix(progress func(stepEvent), allowInternal bool) (verdict.Report, e
 		return finish("NOT FIXED: Muse would not close for relaunch.", fmt.Errorf("Muse still running"))
 	}
 	ok("Muse closed (full process tree, exit verified)")
-	res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL, PerProcess: internalMode, Locale: geo.Locale})
+	res, err := proxy.LaunchMuse(proxy.LaunchOptions{ProxyURL: proxyURL, PerProcess: !tunMode, NoProxy: tunMode, Locale: geo.Locale})
 	if err != nil {
 		fail("launch: %v", err)
 		rollback()
 		return finish("NOT FIXED: launch failed.", err)
 	}
+	markInternalProxyPolicy(true)
 	for _, w := range res.Warnings {
 		info("warn: %s", w)
 	}

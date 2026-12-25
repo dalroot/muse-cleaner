@@ -228,7 +228,9 @@ const (
 	wmDestroy       = 0x0002
 	wmSize          = 0x0005
 	wmPaint         = 0x000F
-	wmClose         = 0x0010
+	wmClose           = 0x0010
+	wmQueryEndSession = 0x0011
+	wmEndSession      = 0x0016
 	wmEraseBkgnd    = 0x0014
 	wmGetMinMaxInfo = 0x0024
 	wmMouseMove     = 0x0200
@@ -883,6 +885,20 @@ func guiWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			return 0
 		}
 		procDestroyWin.Call(hwnd)
+		return 0
+	case wmQueryEndSession:
+		// Allow Windows shutdown/restart/logoff and prepare to clean up in wmEndSession.
+		return 1
+	case wmEndSession:
+		// Session is actually ending (shutdown/reboot/logoff): undo system proxy,
+		// user env, WebView2 policy, firewall fence, and env sync synchronously so
+		// the user never reboots into a dead proxy / broken internet.
+		if wParam != 0 {
+			logRunLine("WM_ENDSESSION: cleaning up before Windows shutdown/logoff")
+			gui.removeTrayIcon()
+			stopInternalProxy()
+			restoreEnvIfApplied()
+		}
 		return 0
 	case wmDestroy:
 		gui.removeTrayIcon()
@@ -2444,17 +2460,39 @@ func (g *guiState) jobVerify() {
 		{label: S().VerifyAudit},
 	})
 	g.setStep(0, stepRun, "")
+	proxy.InvalidateDetectCache()
 	proxyURL := ""
-	if detected := proxy.DetectLocalProxies(250 * time.Millisecond); len(detected) > 0 {
-		proxyURL = detected[0].URL()
+	tunMode := false
+	betaMu.Lock()
+	if betaServer != nil {
+		proxyURL = betaServer.URL()
 	}
+	betaMu.Unlock()
 	if proxyURL == "" {
+		if tuns := proxy.DetectTUNAdapters(); len(tuns) > 0 {
+			if geo, err := envsync.DetectExitGeoDirect(); err == nil && envsync.IsLaunchedMarket(geo.CountryCode) {
+				tunMode = true
+			}
+		}
+	}
+	if proxyURL == "" && !tunMode {
+		if detected := proxy.DetectLocalProxies(250 * time.Millisecond); len(detected) > 0 {
+			proxyURL = detected[0].URL()
+		}
+	}
+	if proxyURL == "" && !tunMode {
 		g.setStep(0, stepFail, S().DNoProxy)
 		g.setVerdict(S().VVerifyNoProxy, 2)
 		g.finishJob(false)
 		return
 	}
-	geo, err := envsync.DetectExitGeo(proxyURL)
+	var geo *envsync.GeoProfile
+	var err error
+	if tunMode {
+		geo, err = envsync.DetectExitGeoDirect()
+	} else {
+		geo, err = envsync.DetectExitGeo(proxyURL)
+	}
 	if err != nil {
 		g.setStep(0, stepFail, S().DLookupFailed)
 		g.setVerdict(S().VVerifyLookup, 2)
@@ -2479,10 +2517,14 @@ func (g *guiState) jobVerify() {
 	}
 	g.setProgress(1)
 	switch {
-	case len(rep.Bypass) > 0:
+	case len(rep.Bypass) > 0 && !tunMode:
 		g.setStep(1, stepFail, fmt.Sprintf(S().DBypass, num(len(rep.Bypass))))
 		g.setVerdict(S().VVerifyBypass, 2)
 		g.finishJob(false)
+	case tunMode && len(rep.Bypass) > 0:
+		g.setStep(1, stepOK, fmt.Sprintf(S().DNoBypass, num(len(rep.Bypass))))
+		g.setVerdict(S().VAllGood, 1)
+		g.finishJob(true)
 	case len(rep.Proxied) > 0:
 		g.setStep(1, stepOK, fmt.Sprintf(S().DNoBypass, num(len(rep.Proxied))))
 		g.setVerdict(S().VAllGood, 1)

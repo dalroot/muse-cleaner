@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -203,11 +204,16 @@ type LaunchOptions struct {
 	ProxyURL        string
 	InstallLocation string
 	DryRun          bool
-	// PerProcess launches Muse.Root.exe directly with proxy environment
-	// variables injected ONLY into the child process (and WebView2 args),
-	// without touching Windows system proxy (HKCU\...\Internet Settings)
-	// or HKCU\Environment. Used by the internal proxy core.
+	// PerProcess launches Muse with proxy environment variables injected ONLY
+	// during Muse's activation window (and via per-app WebView2 policy),
+	// without modifying Windows system proxy (HKCU\...\Internet Settings)
+	// or leaving persistent HKCU\Environment proxy variables behind.
 	PerProcess bool
+	// NoProxy is used for TUN-mode VPNs (Windscribe, Proton, WireGuard...):
+	// it configures per-app WebView2 --no-proxy-server and temporary
+	// NO_PROXY=* during activation so Muse routes directly through the
+	// tunnel adapter even if Windows still has a stale system/HKLM proxy.
+	NoProxy bool
 	// Locale, when set, is passed to WebView2 as --lang=<locale> via the
 	// per-app policy (and the per-process env override), matching the
 	// synced globalization state.
@@ -293,23 +299,25 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 	if opts.DryRun {
 		return res, nil
 	}
-	if opts.PerProcess {
+	if opts.PerProcess || opts.NoProxy {
 		// Apply official per-app WebView2 policy for Muse.Root.exe ONLY so
-		// Chromium/WebView2 routes through the internal proxy even though
+		// Chromium/WebView2 routes through the active proxy (or bypasses stale
+		// system proxies with --no-proxy-server in TUN mode) even though
 		// Muse.Core strips WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
-		if err := SetWebView2PerAppArgs(opts.ProxyURL, opts.Locale); err != nil {
+		policyErr := SetWebView2PerAppArgsWithOptions(opts.ProxyURL, opts.Locale, opts.NoProxy)
+		if policyErr != nil {
 			// Fall back to WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS in HKCU\Environment
 			// (set below) instead of aborting the whole launch if policy write fails.
-			res.Warnings = append(res.Warnings, fmt.Sprintf("per-app WebView2 proxy policy failed (falling back to env): %v", err))
+			res.Warnings = append(res.Warnings, fmt.Sprintf("per-app WebView2 proxy policy failed (falling back to env): %v", policyErr))
 		}
 		// Muse is an MSIX app that requires AppModel activation so Windows
 		// loads the WindowsAppRuntime dependency graph (Microsoft.ui.xaml.dll);
 		// direct Muse.Root.exe fails with DllNotFoundException (0x8007007E).
 		// Snapshot ONLY HKCU\Environment (NEVER touch Windows system proxy in
-		// HKCU\...\Internet Settings), temporarily set the per-process proxy
-		// env vars for the ~1s activation window, launch via AppsFolder, wait
-		// until Muse.Root.exe starts, and immediately restore HKCU\Environment.
-		envNames := append(append([]string(nil), userEnvProxyVars...), "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
+		// HKCU\...\Internet Settings), temporarily set the per-launch env vars
+		// for the ~1.5s activation window, launch via AppsFolder, wait until
+		// Muse.Root.exe starts, and immediately restore HKCU\Environment.
+		envNames := append(append([]string(nil), canonicalUserEnvVars()...), "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
 		prevVals := map[string]string{}
 		prevHas := map[string]bool{}
 		if k, err := win32.OpenKey(win32.HKCU, userEnvKey, false); err == nil {
@@ -320,6 +328,13 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 				}
 			}
 			k.Close()
+		}
+		// Never snapshot and replay leftover cleaner-owned proxy vars from an
+		// older un-restored cleaner run; restoring them would poison other apps
+		// (e.g. TUN VPN clients like Windscribe) after Muse launches.
+		if isCleanerOwnedEnvBackup(prevVals, prevHas) {
+			prevVals = map[string]string{}
+			prevHas = map[string]bool{}
 		}
 		restoreUserEnv := func() {
 			if k, err := win32.CreateKey(win32.HKCU, userEnvKey); err == nil {
@@ -334,20 +349,37 @@ func LaunchMuse(opts LaunchOptions) (*LaunchResult, error) {
 			}
 			win32.BroadcastEnvChange()
 		}
-		if opts.ProxyURL != "" || opts.Locale != "" {
+		if opts.NoProxy || opts.ProxyURL != "" || opts.Locale != "" {
 			ek, err := win32.CreateKey(win32.HKCU, userEnvKey)
 			if err != nil {
 				return res, fmt.Errorf("per-process env open failed: %w", err)
 			}
-			vals := userEnvValues(opts.ProxyURL)
-			wvArgs, werr := BuildWebView2ArgsFor(opts.ProxyURL, opts.Locale)
-			if werr != nil {
-				ek.Close()
-				restoreUserEnv()
-				return res, werr
+			var vals map[string]string
+			if opts.NoProxy {
+				// Clear user-level proxy vars and set NO_PROXY=* for Muse's
+				// activation window so .NET HttpClient bypasses any stale
+				// HKLM HTTP_PROXY/HTTPS_PROXY and uses the TUN adapter.
+				vals = map[string]string{"NO_PROXY": "*"}
+				for _, name := range envNames {
+					if name != "NO_PROXY" {
+						_ = ek.DeleteValue(name)
+					}
+				}
+			} else if opts.ProxyURL != "" {
+				vals = userEnvValues(opts.ProxyURL)
+			} else {
+				vals = map[string]string{}
 			}
-			if wvArgs != "" {
-				vals["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = wvArgs
+			if policyErr != nil {
+				wvArgs, werr := BuildWebView2ArgsWithOptions(opts.ProxyURL, opts.Locale, opts.NoProxy)
+				if werr != nil {
+					ek.Close()
+					restoreUserEnv()
+					return res, werr
+				}
+				if wvArgs != "" {
+					vals["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = wvArgs
+				}
 			}
 			for _, name := range envNames {
 				if v, ok := vals[name]; ok {
@@ -521,6 +553,36 @@ func takeProxySnapshot() proxySnapshot {
 	return snap
 }
 
+// envValCI looks up a Windows registry env var name case-insensitively,
+// because HKCU\Environment value names are case-insensitive (HTTP_PROXY and
+// http_proxy refer to the exact same registry value).
+func envValCI(vals map[string]string, has map[string]bool, name string) (string, bool) {
+	if has[name] {
+		return vals[name], true
+	}
+	for k, ok := range has {
+		if ok && strings.EqualFold(k, name) {
+			return vals[k], true
+		}
+	}
+	return "", false
+}
+
+// canonicalUserEnvVars returns userEnvProxyVars deduplicated case-insensitively
+// (preserving first occurrence) for Windows registry writes/deletes.
+func canonicalUserEnvVars() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, name := range userEnvProxyVars {
+		upper := strings.ToUpper(name)
+		if !seen[upper] {
+			seen[upper] = true
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 func (s proxySnapshot) restore() {
 	if k, err := win32.CreateKey(win32.HKCU, internetSettingsKey); err == nil {
 		_ = k.WriteDWORD("ProxyEnable", s.enable)
@@ -537,9 +599,9 @@ func (s proxySnapshot) restore() {
 		k.Close()
 	}
 	if k, err := win32.CreateKey(win32.HKCU, userEnvKey); err == nil {
-		for _, name := range userEnvProxyVars {
-			if s.envHas[name] {
-				_ = k.WriteString(name, s.env[name])
+		for _, name := range canonicalUserEnvVars() {
+			if val, ok := envValCI(s.env, s.envHas, name); ok {
+				_ = k.WriteString(name, val)
 			} else {
 				_ = k.DeleteValue(name)
 			}
@@ -563,57 +625,179 @@ func systemProxyBackupPath() (string, error) {
 	return filepath.Join(dir, "system-proxy-backup.json"), nil
 }
 
-// backupSystemProxyJournal saves the pre-apply system proxy + user env
-// state before every apply (per-apply journal, same rule as envsync).
-// If the current state is exactly what a previous apply set, the older
-// original is kept so our own applied value never becomes the
-// "original". A VPN/V2Ray client's own proxy settings are therefore
-// restored exactly, never replaced by an ancient snapshot.
-func backupSystemProxyJournal(appliedServer string) {
-	path, err := systemProxyBackupPath()
-	if err != nil {
+// systemProxyJournal is the structured pre-apply backup for Windows System
+// Proxy and HKCU\Environment proxy variables. Version 2 stores both in one
+// atomic JSON file so rollback never loses track of empty values or env vars.
+type systemProxyJournal struct {
+	Version             int               `json:"version"`
+	ProxyEnable         uint32            `json:"proxyEnable"`
+	ProxyServer         string            `json:"proxyServer"`
+	ProxyOverride       string            `json:"proxyOverride"`
+	AppliedServer       string            `json:"appliedServer"`
+	Env                 map[string]string `json:"env,omitempty"`
+	EnvHas              map[string]bool   `json:"envHas,omitempty"`
+	SystemProxyRestored bool              `json:"systemProxyRestored,omitempty"`
+	UserEnvRestored     bool              `json:"userEnvRestored,omitempty"`
+}
+
+// isCleanerOwnedEnvBackup reports whether a saved HKCU\Environment snapshot
+// contains Muse Cleaner's own signature pair (NODE_USE_ENV_PROXY=1 together
+// with NO_PROXY=localhost,127.0.0.1,::1). That pair is written only by
+// userEnvValues(); if it appears in a backup, the backup was captured on top
+// of a previous un-restored cleaner run and must NOT be replayed as the
+// user's original environment.
+func isCleanerOwnedEnvBackup(env map[string]string, envHas map[string]bool) bool {
+	nodeVal, hasNode := envValCI(env, envHas, "NODE_USE_ENV_PROXY")
+	noProxyVal, hasNoProxy := envValCI(env, envHas, "NO_PROXY")
+	return hasNode && strings.TrimSpace(nodeVal) == "1" &&
+		hasNoProxy && strings.EqualFold(strings.TrimSpace(noProxyVal), "localhost,127.0.0.1,::1")
+}
+
+// cleanupCompletedJournal removes the journal and legacy env backup once both
+// System Proxy and User Env have been restored, so stale backups never linger.
+func cleanupCompletedJournal(path string, j systemProxyJournal) {
+	if path == "" || !j.SystemProxyRestored || !j.UserEnvRestored {
 		return
 	}
-	snap := takeProxySnapshot()
-	if data, err := os.ReadFile(path); err == nil &&
-		strings.Contains(string(data), `"AppliedServer": "`+snap.server+`"`) && snap.server != "" {
-		return // previous apply still in effect; keep its original
-	}
-	content := fmt.Sprintf("{\n  \"ProxyEnable\": %q,\n  \"ProxyServer\": %q,\n  \"ProxyOverride\": %q,\n  \"AppliedServer\": %q\n}\n",
-		fmt.Sprintf("0x%x", snap.enable), snap.server, snap.override, appliedServer)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(content), 0o644); err == nil {
-		_ = os.Rename(tmp, path)
-	}
+	_ = os.Remove(path)
 	envBackup := strings.Replace(path, "system-proxy-backup.json", "user-env-proxy-backup.txt", 1)
-	var lines []string
-	for _, name := range userEnvProxyVars {
-		lines = append(lines, name+"="+snap.env[name])
-	}
-	tmp = envBackup + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err == nil {
-		_ = os.Rename(tmp, envBackup)
+	if envBackup != path {
+		_ = os.Remove(envBackup)
 	}
 }
 
-// ApplyProxySettings atomically applies the system proxy + user env for
-// proxyURL: snapshot old values, write new ones, read back and verify every
-// value; on any mismatch the snapshot is restored and an error returned.
-func ApplyProxySettings(proxyURL string) error {
-	hostPort, err := winINETProxyServer(proxyURL)
+func readSystemProxyJournal(path string) (systemProxyJournal, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return systemProxyJournal{}, false
+	}
+	var j systemProxyJournal
+	if err := json.Unmarshal(data, &j); err == nil && j.Version >= 2 {
+		if j.Env == nil {
+			j.Env = map[string]string{}
+		}
+		if j.EnvHas == nil {
+			j.EnvHas = map[string]bool{}
+		}
+		if isCleanerOwnedEnvBackup(j.Env, j.EnvHas) {
+			j.Env = map[string]string{}
+			j.EnvHas = map[string]bool{}
+		}
+		return j, true
+	}
+	// Legacy v1 format: {"ProxyEnable": "0x0", "ProxyServer": "...", ...}
+	var legacy struct {
+		ProxyEnable   string `json:"ProxyEnable"`
+		ProxyServer   string `json:"ProxyServer"`
+		ProxyOverride string `json:"ProxyOverride"`
+		AppliedServer string `json:"AppliedServer"`
+	}
+	if err := json.Unmarshal(data, &legacy); err != nil {
+		return systemProxyJournal{}, false
+	}
+	j = systemProxyJournal{
+		Version:       1,
+		ProxyServer:   legacy.ProxyServer,
+		ProxyOverride: legacy.ProxyOverride,
+		AppliedServer: legacy.AppliedServer,
+		Env:           map[string]string{},
+		EnvHas:        map[string]bool{},
+	}
+	if strings.HasSuffix(strings.TrimSpace(legacy.ProxyEnable), "1") {
+		j.ProxyEnable = 1
+	}
+	// If a legacy backup recorded ProxyEnable=0 alongside our own AppliedServer,
+	// clear the stale server/override so rollback leaves clean direct access.
+	if j.ProxyEnable == 0 && j.AppliedServer != "" && j.ProxyServer == j.AppliedServer {
+		j.ProxyServer = ""
+		j.ProxyOverride = ""
+	}
+	envBackup := strings.Replace(path, "system-proxy-backup.json", "user-env-proxy-backup.txt", 1)
+	if envData, err := os.ReadFile(envBackup); err == nil {
+		for _, line := range strings.Split(strings.ReplaceAll(string(envData), "\r\n", "\n"), "\n") {
+			if idx := strings.Index(line, "="); idx > 0 {
+				k := line[:idx]
+				v := line[idx+1:]
+				if v != "" {
+					j.Env[k] = v
+					j.EnvHas[k] = true
+				}
+			}
+		}
+	}
+	if isCleanerOwnedEnvBackup(j.Env, j.EnvHas) {
+		j.Env = map[string]string{}
+		j.EnvHas = map[string]bool{}
+	}
+	return j, true
+}
+
+func writeSystemProxyJournal(path string, j systemProxyJournal) error {
+	j.Version = 2
+	data, err := json.MarshalIndent(j, "", "  ")
 	if err != nil {
 		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// backupSystemProxyJournal saves the pre-apply system proxy + user env
+// state before every apply (per-apply journal, same rule as envsync).
+// If the current state is still what a previous un-restored apply set, the
+// older original is kept so our own applied value never becomes "original".
+func backupSystemProxyJournal(appliedServer string) error {
+	path, err := systemProxyBackupPath()
+	if err != nil {
+		return err
+	}
+	snap := takeProxySnapshot()
+	if existing, ok := readSystemProxyJournal(path); ok &&
+		!existing.SystemProxyRestored && !existing.UserEnvRestored &&
+		existing.AppliedServer != "" && snap.server == existing.AppliedServer {
+		return nil // previous apply still in effect; keep its original
+	}
+	env := snap.env
+	envHas := snap.envHas
+	if isCleanerOwnedEnvBackup(env, envHas) {
+		env = map[string]string{}
+		envHas = map[string]bool{}
+	}
+	j := systemProxyJournal{
+		Version:       2,
+		ProxyEnable:   snap.enable,
+		ProxyServer:   snap.server,
+		ProxyOverride: snap.override,
+		AppliedServer: appliedServer,
+		Env:           env,
+		EnvHas:        envHas,
+	}
+	return writeSystemProxyJournal(path, j)
+}
+
+// ApplyProxySettingsChanged atomically applies the system proxy + user env for
+// proxyURL and reports whether any system setting was modified (false when the
+// user's VPN/V2Ray client already owned the exact same system proxy).
+func ApplyProxySettingsChanged(proxyURL string) (bool, error) {
+	hostPort, err := winINETProxyServer(proxyURL)
+	if err != nil {
+		return false, err
 	}
 	snap := takeProxySnapshot()
 	// Respect a proxy the user's VPN/V2Ray client already set to the
 	// same endpoint: nothing to change, nothing to fight over.
 	if snap.enable == 1 && snap.server == hostPort {
-		return nil
+		return false, nil
 	}
-	backupSystemProxyJournal(hostPort)
-	fail := func(err error) error {
+	if err := backupSystemProxyJournal(hostPort); err != nil {
+		return false, fmt.Errorf("backup system proxy journal: %w", err)
+	}
+	fail := func(err error) (bool, error) {
 		snap.restore()
-		return err
+		return false, err
 	}
 	k, err := win32.CreateKey(win32.HKCU, internetSettingsKey)
 	if err != nil {
@@ -652,7 +836,15 @@ func ApplyProxySettings(proxyURL string) error {
 	if err := VerifyProxySettings(proxyURL); err != nil {
 		return fail(fmt.Errorf("read-back verification failed: %w", err))
 	}
-	return nil
+	return true, nil
+}
+
+// ApplyProxySettings atomically applies the system proxy + user env for
+// proxyURL: snapshot old values, write new ones, read back and verify every
+// value; on any mismatch the snapshot is restored and an error returned.
+func ApplyProxySettings(proxyURL string) error {
+	_, err := ApplyProxySettingsChanged(proxyURL)
+	return err
 }
 
 // VerifyProxySettings reads back the system proxy + user env and checks
@@ -708,83 +900,181 @@ func SetUserProxyEnv(proxyURL string) error {
 	return ApplyProxySettings(proxyURL)
 }
 
-// RestoreUserProxyEnv restores the backed-up user env values.
+// RestoreUserProxyEnv restores the backed-up HKCU\Environment proxy variables
+// (or deletes all 9 proxy variables when no backup exists) and verifies
+// read-back.
 func RestoreUserProxyEnv() error {
-	previous := map[string]string{}
-	if path, err := systemProxyBackupPath(); err == nil {
-		envBackup := strings.Replace(path, "system-proxy-backup.json", "user-env-proxy-backup.txt", 1)
-		if data, err := os.ReadFile(envBackup); err == nil {
-			for _, line := range strings.Split(string(data), "\n") {
-				if idx := strings.Index(line, "="); idx > 0 {
-					previous[line[:idx]] = line[idx+1:]
-				}
-			}
-		}
+	path, _ := systemProxyBackupPath()
+	j, hasJournal := readSystemProxyJournal(path)
+	if hasJournal && j.UserEnvRestored {
+		return nil
 	}
 	k, err := win32.CreateKey(win32.HKCU, userEnvKey)
 	if err != nil {
 		return err
 	}
-	defer k.Close()
-	for _, name := range userEnvProxyVars {
-		if prev, ok := previous[name]; ok && prev != "" {
-			_ = k.WriteString(name, prev)
+	var errs []string
+	canon := canonicalUserEnvVars()
+	for _, name := range canon {
+		if val, ok := envValCI(j.Env, j.EnvHas, name); hasJournal && ok {
+			if err := k.WriteString(name, val); err != nil {
+				errs = append(errs, fmt.Sprintf("write %s: %v", name, err))
+			}
 		} else {
-			_ = k.DeleteValue(name)
+			if err := k.DeleteValue(name); err != nil {
+				errs = append(errs, fmt.Sprintf("delete %s: %v", name, err))
+			}
 		}
 	}
+	k.Close()
 	win32.BroadcastEnvChange()
+	if len(errs) > 0 {
+		return fmt.Errorf("restore user proxy env: %s", strings.Join(errs, "; "))
+	}
+	// Read-back verification.
+	vk, err := win32.OpenKey(win32.HKCU, userEnvKey, false)
+	if err == nil {
+		defer vk.Close()
+		for _, name := range canon {
+			got, ok := vk.ReadString(name)
+			if wantVal, wantOK := envValCI(j.Env, j.EnvHas, name); hasJournal && wantOK {
+				if !ok || got != wantVal {
+					return fmt.Errorf("user env %s read-back %q (present=%v), want %q", name, got, ok, wantVal)
+				}
+			} else if ok {
+				return fmt.Errorf("user env %s still present (%q) after restore", name, got)
+			}
+		}
+	}
+	if hasJournal && path != "" {
+		j.UserEnvRestored = true
+		_ = writeSystemProxyJournal(path, j)
+		cleanupCompletedJournal(path, j)
+	}
 	return nil
 }
 
-// RestoreWindowsSystemProxy puts back the system proxy state saved by
-// backupSystemProxyJournal. Without a backup it disables the system proxy.
+// RestoreWindowsSystemProxy puts back the exact system proxy state saved by
+// backupSystemProxyJournal (deleting ProxyServer/ProxyOverride when they were
+// absent before), flushes WinINET + WM_SETTINGCHANGE, and verifies read-back.
+// Without a backup it disables ProxyEnable and clears ProxyServer/ProxyOverride.
 func RestoreWindowsSystemProxy() error {
 	path, err := systemProxyBackupPath()
 	if err != nil {
 		return err
 	}
-	data, readErr := os.ReadFile(path)
+	j, hasJournal := readSystemProxyJournal(path)
+	if hasJournal && j.SystemProxyRestored {
+		return nil
+	}
+	wantEnable := uint32(0)
+	wantServer := ""
+	wantOverride := ""
+	if hasJournal {
+		wantEnable = j.ProxyEnable
+		wantServer = j.ProxyServer
+		wantOverride = j.ProxyOverride
+	}
 	k, err := win32.CreateKey(win32.HKCU, internetSettingsKey)
 	if err != nil {
 		return err
 	}
-	defer k.Close()
-	if readErr != nil {
-		if err := k.WriteDWORD("ProxyEnable", 0); err != nil {
-			return err
-		}
-		win32.BroadcastSettingChange()
-		return nil
-	}
-	extract := func(name string) string {
-		needle := `"` + name + `": "`
-		idx := strings.Index(string(data), needle)
-		if idx < 0 {
-			return ""
-		}
-		rest := string(data)[idx+len(needle):]
-		end := strings.Index(rest, `"`)
-		if end < 0 {
-			return ""
-		}
-		return rest[:end]
-	}
-	enableVal := uint32(0)
-	if strings.HasSuffix(extract("ProxyEnable"), "1") {
-		enableVal = 1
-	}
-	if err := k.WriteDWORD("ProxyEnable", enableVal); err != nil {
+	if err := k.WriteDWORD("ProxyEnable", wantEnable); err != nil {
+		k.Close()
 		return err
 	}
-	if server := extract("ProxyServer"); server != "" {
-		_ = k.WriteString("ProxyServer", server)
+	if wantServer != "" {
+		if err := k.WriteString("ProxyServer", wantServer); err != nil {
+			k.Close()
+			return err
+		}
+	} else {
+		if err := k.DeleteValue("ProxyServer"); err != nil {
+			k.Close()
+			return err
+		}
 	}
-	if override := extract("ProxyOverride"); override != "" {
-		_ = k.WriteString("ProxyOverride", override)
+	if wantOverride != "" {
+		if err := k.WriteString("ProxyOverride", wantOverride); err != nil {
+			k.Close()
+			return err
+		}
+	} else {
+		if err := k.DeleteValue("ProxyOverride"); err != nil {
+			k.Close()
+			return err
+		}
 	}
+	k.Close()
 	win32.BroadcastSettingChange()
+
+	// Read-back verification.
+	vk, err := win32.OpenKey(win32.HKCU, internetSettingsKey, false)
+	if err == nil {
+		defer vk.Close()
+		gotEnable, _ := vk.ReadDWORD("ProxyEnable")
+		gotServer, hasServer := vk.ReadString("ProxyServer")
+		gotOverride, hasOverride := vk.ReadString("ProxyOverride")
+		if gotEnable != wantEnable {
+			return fmt.Errorf("ProxyEnable read-back %d, want %d", gotEnable, wantEnable)
+		}
+		if wantServer != "" {
+			if !hasServer || gotServer != wantServer {
+				return fmt.Errorf("ProxyServer read-back %q, want %q", gotServer, wantServer)
+			}
+		} else if hasServer && gotServer != "" {
+			return fmt.Errorf("ProxyServer still set to %q after restore", gotServer)
+		}
+		if wantOverride != "" {
+			if !hasOverride || gotOverride != wantOverride {
+				return fmt.Errorf("ProxyOverride read-back %q, want %q", gotOverride, wantOverride)
+			}
+		} else if hasOverride && gotOverride != "" {
+			return fmt.Errorf("ProxyOverride still set to %q after restore", gotOverride)
+		}
+	}
+	if hasJournal {
+		j.SystemProxyRestored = true
+		_ = writeSystemProxyJournal(path, j)
+		cleanupCompletedJournal(path, j)
+	}
 	return nil
+}
+
+// CleanStaleCleanerUserEnv checks HKCU\Environment for leftover Muse Cleaner
+// signature proxy variables (NODE_USE_ENV_PROXY=1 + NO_PROXY=localhost,127.0.0.1,::1)
+// from an older un-restored run and removes them cleanly without touching any
+// user-configured proxy variables.
+func CleanStaleCleanerUserEnv() (bool, error) {
+	vals := map[string]string{}
+	has := map[string]bool{}
+	k, err := win32.OpenKey(win32.HKCU, userEnvKey, false)
+	if err != nil {
+		return false, nil
+	}
+	for _, name := range canonicalUserEnvVars() {
+		if v, ok := k.ReadString(name); ok {
+			vals[name] = v
+			has[name] = true
+		}
+	}
+	k.Close()
+	if !isCleanerOwnedEnvBackup(vals, has) {
+		return false, nil
+	}
+	wk, err := win32.CreateKey(win32.HKCU, userEnvKey)
+	if err != nil {
+		return false, err
+	}
+	for _, name := range append(canonicalUserEnvVars(), "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+		if err := wk.DeleteValue(name); err != nil {
+			wk.Close()
+			return false, err
+		}
+	}
+	wk.Close()
+	win32.BroadcastEnvChange()
+	return true, nil
 }
 
 // CloseMuse closes the full Muse process tree (graceful WM_CLOSE, then
