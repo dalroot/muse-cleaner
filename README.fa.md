@@ -37,6 +37,9 @@
 
 </div>
 
+
+> 🤖 **ایجنت‌های هوش مصنوعی:** [اسکیل ایجنتیک Muse Cleaner](skills/muse-cleaner/SKILL.md) را بخوانید — نصب، AutoFix، Doctor، رول‌بک و محدودیت‌های صادقانه پذیرش در یک فایل.
+
 ---
 
 <div dir="rtl">
